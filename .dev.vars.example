@@ -1,0 +1,2 @@
+# Local only, never committed. Skips Access and signs you in as this email.
+DEV_EMAIL = "dev@local"

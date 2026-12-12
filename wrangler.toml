@@ -1,0 +1,15 @@
+name = "family-meals"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "family-meals"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+migrations_dir = "migrations"
+
+[vars]
+# Your Zero Trust team name: https://<ACCESS_TEAM>.cloudflareaccess.com
+ACCESS_TEAM = "REPLACE_ME"
+# The Application Audience (AUD) tag from the Access application
+ACCESS_AUD = "REPLACE_ME"
