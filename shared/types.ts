@@ -70,3 +70,47 @@ export interface MemberPatch {
   target_fiber_g?: number | null;
   target_kcal?: number | null;
 }
+
+// ───────── Meal library ─────────
+export type BrickKind = 'protein' | 'veg' | 'flavor' | 'carb';
+export interface Brick { id: number; kind: BrickKind; name: string }
+
+export interface CoreMeal {
+  id: number;
+  slot_no: number;
+  name: string;
+  minutes: number | null;
+  favorite: boolean;
+  good_cook_twice: boolean;
+  bricks: Brick[];
+  remixes: { id: number; title: string | null; last_made: string | null }[];
+}
+
+export type Slot = 'breakfast' | 'lunch' | 'snack';
+export interface PersonalMeal {
+  id: number;
+  member_id: number;
+  slot: Slot;
+  name: string;
+  note: string | null;
+  usual: boolean;
+  days: 'daily' | 'weekdays' | 'weekends';
+  tags: string[];
+  shop: boolean;
+  picked: boolean; // added for this week
+}
+export interface PersonalWeek { week_of: string; meals: PersonalMeal[] }
+
+export interface ShoppingItem {
+  id: number;
+  name: string;
+  qty: number | null;
+  unit: string | null;
+  section: string;   // Produce, Protein, Dairy & eggs, Pantry, Frozen, Extras
+  store: string | null;
+  people: number[];  // member ids
+  recipes: string[];
+  checked: boolean;
+  source: 'plan' | 'extra';
+}
+export interface ShoppingList { week_of: string; items: ShoppingItem[] }

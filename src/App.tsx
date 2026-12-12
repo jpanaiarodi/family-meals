@@ -4,6 +4,8 @@ import { api, ApiError } from './api';
 import { Icon } from './icons';
 import Plan from './screens/Plan';
 import Family from './screens/Family';
+import Meals from './screens/Meals';
+import Shopping from './screens/Shopping';
 import Placeholder from './screens/Placeholder';
 
 const TABS = [
@@ -60,8 +62,8 @@ export default function App() {
         {tab === 'plan' && <Plan household={household} />}
         {tab === 'family' && <Family household={household} onSaved={reloadHousehold} />}
         {tab === 'today' && <Placeholder title="Today" step="6" />}
-        {tab === 'meals' && <Placeholder title="Meals" step="3" />}
-        {tab === 'shop' && <Placeholder title="Shopping list" step="5" />}
+        {tab === 'meals' && <Meals household={household} />}
+        {tab === 'shop' && <Shopping household={household} />}
         {tab === 'pantry' && <Placeholder title="Pantry" step="5" />}
       </main>
     </div>

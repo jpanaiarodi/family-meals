@@ -1,15 +1,6 @@
 import { json, type Data, type Env } from '../env';
 import type { PlanDay, PlanPlate, WeekPlan } from '../../shared/types';
-
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-// The Sunday on or before a date (dates are calendar days, handled in UTC)
-function sundayOf(input: string | null): Date {
-  const d = input && /^\d{4}-\d{2}-\d{2}$/.test(input) ? new Date(`${input}T00:00:00Z`) : new Date();
-  const s = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  s.setUTCDate(s.getUTCDate() - s.getUTCDay());
-  return s;
-}
+import { weekDates } from '../week';
 
 type Row = {
   id: number; date: string; kind: PlanDay['kind']; cook_twice: number;
@@ -18,10 +9,7 @@ type Row = {
 
 // GET /api/plan?week=YYYY-MM-DD → the 7 days of that week
 export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data, request }) => {
-  const start = sundayOf(new URL(request.url).searchParams.get('week'));
-  const dates = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(start); d.setUTCDate(d.getUTCDate() + i); return iso(d);
-  });
+  const dates = weekDates(new URL(request.url).searchParams.get('week'));
 
   const [days, plates] = await env.DB.batch([
     env.DB.prepare(
