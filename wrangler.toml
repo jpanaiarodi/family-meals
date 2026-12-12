@@ -17,6 +17,6 @@ migrations_dir = "migrations"
 
 [vars]
 # Your Zero Trust team name: https://<ACCESS_TEAM>.cloudflareaccess.com
-ACCESS_TEAM = "REPLACE_ME"
+ACCESS_TEAM = "silent-smoke-9a80"
 # The Application Audience (AUD) tag from the Access application
-ACCESS_AUD = "REPLACE_ME"
+ACCESS_AUD = "ef9bed3f038425bc39800cd162eb691e5e3341ed05bb34aae5152cb2a40aebef"
