@@ -10,7 +10,7 @@ const isLocal = (url: string) => {
 };
 
 // Who is calling? Cloudflare Access signs every request with a JWT; we verify it
-// (so a leaked *.pages.dev URL can't skip the login) and map the email to a member.
+// (so a leaked workers.dev URL can't skip the login) and map the email to a member.
 async function emailFrom(request: Request, env: Env): Promise<string | null> {
   if (env.DEV_EMAIL && isLocal(request.url)) return env.DEV_EMAIL;
   const token = request.headers.get('Cf-Access-Jwt-Assertion');
@@ -26,18 +26,18 @@ async function emailFrom(request: Request, env: Env): Promise<string | null> {
 }
 
 export const onRequest: PagesFunction<Env, string, Data> = async (ctx) => {
-  const email = await emailFrom(ctx.request, ctx.env);
-  if (!email) return json({ error: 'Not signed in' }, 401);
-
-  const user = await ctx.env.DB.prepare(
-    `SELECT u.email, m.id AS member_id, m.name, m.household_id
-       FROM users u JOIN members m ON m.id = u.member_id
-      WHERE lower(u.email) = lower(?)`,
-  ).bind(email).first<SessionUser>();
-  if (!user) return json({ error: `${email} isn't part of this household yet` }, 403);
-
-  ctx.data.user = user;
   try {
+    const email = await emailFrom(ctx.request, ctx.env);
+    if (!email) return json({ error: 'Not signed in' }, 401);
+
+    const user = await ctx.env.DB.prepare(
+      `SELECT u.email, m.id AS member_id, m.name, m.household_id
+         FROM users u JOIN members m ON m.id = u.member_id
+        WHERE lower(u.email) = lower(?)`,
+    ).bind(email).first<SessionUser>();
+    if (!user) return json({ error: `${email} isn't part of this household yet` }, 403);
+
+    ctx.data.user = user;
     return await ctx.next();
   } catch (err) {
     console.error(err);

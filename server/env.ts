@@ -2,6 +2,7 @@ import type { SessionUser } from '../shared/types';
 
 export interface Env {
   DB: D1Database;
+  ASSETS: Fetcher;
   ACCESS_TEAM: string;
   ACCESS_AUD: string;
   DEV_EMAIL?: string; // .dev.vars only

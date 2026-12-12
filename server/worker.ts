@@ -1,0 +1,43 @@
+// Worker entry: serves the built app from ./dist and the API under /api/*.
+// Each route keeps the small handler signature it had as a Pages Function.
+import { json, type Env } from './env';
+import { onRequest as auth } from './api/_middleware';
+import { onRequestGet as me } from './api/me';
+import { onRequestGet as household } from './api/household';
+import { onRequestGet as plan } from './api/plan';
+import { onRequestPatch as patchMember } from './api/members/[id]';
+
+type Handler = (ctx: any) => Promise<Response> | Response;
+const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]][] = [
+  ['GET', /^\/api\/me$/, me, []],
+  ['GET', /^\/api\/household$/, household, []],
+  ['GET', /^\/api\/plan$/, plan, []],
+  ['PATCH', /^\/api\/members\/(\d+)$/, patchMember, ['id']],
+];
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+
+    let handler: Handler | null = null;
+    const params: Record<string, string> = {};
+    for (const [method, pattern, h, keys] of routes) {
+      const m = url.pathname.match(pattern);
+      if (m && method === request.method) {
+        handler = h;
+        keys.forEach((k, i) => (params[k] = m[i + 1]));
+        break;
+      }
+    }
+
+    const context = {
+      request, env, params, data: {},
+      waitUntil: ctx.waitUntil.bind(ctx),
+      passThroughOnException: () => {},
+      functionPath: url.pathname,
+      next: async () => (handler ? handler(context) : json({ error: 'Not found' }, 404)),
+    };
+    return auth(context as any);
+  },
+};
