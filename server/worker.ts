@@ -7,6 +7,10 @@ import { onRequestGet as household } from './api/household';
 import { onRequestGet as plan } from './api/plan';
 import { onRequestPatch as patchMember } from './api/members/[id]';
 import { onRequestGet as meals } from './api/meals';
+import { onRequestPost as generatePlan } from './api/plan/generate';
+import { onRequestPost as swapDay } from './api/plan/swap';
+import { onRequestGet as prep } from './api/prep';
+import { onRequestPatch as patchPrep } from './api/prep/[id]';
 import { onRequestGet as personal } from './api/personal';
 import { onRequestPut as putPick } from './api/personal/picks';
 import { onRequestGet as shopping } from './api/shopping';
@@ -21,6 +25,10 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['GET', /^\/api\/plan$/, plan, []],
   ['PATCH', /^\/api\/members\/(\d+)$/, patchMember, ['id']],
   ['GET', /^\/api\/meals$/, meals, []],
+  ['POST', /^\/api\/plan\/generate$/, generatePlan, []],
+  ['POST', /^\/api\/plan\/swap$/, swapDay, []],
+  ['GET', /^\/api\/prep$/, prep, []],
+  ['PATCH', /^\/api\/prep\/(\d+)$/, patchPrep, ['id']],
   ['GET', /^\/api\/personal$/, personal, []],
   ['PUT', /^\/api\/personal\/picks$/, putPick, []],
   ['GET', /^\/api\/shopping$/, shopping, []],

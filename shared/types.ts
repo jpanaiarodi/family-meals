@@ -114,3 +114,6 @@ export interface ShoppingItem {
   source: 'plan' | 'extra';
 }
 export interface ShoppingList { week_of: string; items: ShoppingItem[] }
+
+export interface PrepTask { id: number; task: string; for_day: string | null; done: boolean }
+export interface PrepList { week_of: string; tasks: PrepTask[] }

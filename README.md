@@ -69,8 +69,8 @@ New tables arrive as numbered files in `migrations/`. After pulling, run `npm ru
 
 1. ✅ **Foundations:** repo, Pages, D1, Access, schema + seed, `/api/me`
 2. **Family & goals:** members, goals dropdown, targets, avoids, safe foods
-3. 🚧 **Meal library:** core 10 with swaps, everyone's breakfast/lunch/snack meals, shopping list by section, recipe or person (branch `meal-library`). Still to come: recipe steps + cook mode, link import
-4. **Week planner + rules engine:** the rules above, plus the Sunday prep list
+3. ✅ **Meal library:** core 10 with swaps, everyone's breakfast/lunch/snack meals, shopping list by section, recipe or person (branch `meal-library`). Still to come: recipe steps + cook mode, link import
+4. ✅ **Week planner:** Plan my week, swap any night, per-person plates, Sunday prep list, shopping list refresh (rules tested over 200 simulated weeks)
 5. **Shopping + pantry:** ✅ list built from the plan; still to come: pantry screen, per-store view
 6. **Today + tracking:** autopilot defaults, USDA macros, per-person bars
 7. **AI remixes:** draft → cook → 👍 → joins the rotation
