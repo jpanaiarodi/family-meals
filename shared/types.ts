@@ -117,3 +117,21 @@ export interface ShoppingList { week_of: string; items: ShoppingItem[] }
 
 export interface PrepTask { id: number; task: string; for_day: string | null; done: boolean }
 export interface PrepList { week_of: string; tasks: PrepTask[] }
+
+// ───────── Recipes ─────────
+export interface Callout { member_id: number; text: string }
+export interface RecipeStep { title: string; text: string; timer_min: number | null; callouts: Callout[] }
+export interface EditableStep { title: string; text: string; timer_min: number | null }
+export interface Rating { member_id: number; thumbs: 1 | -1 | null; ate_it: boolean }
+export interface Recipe {
+  date: string;
+  remix_id: number;
+  title: string;
+  core_meal: string;
+  minutes: number | null;
+  cook_twice: boolean;
+  custom: boolean;          // your own version of the steps
+  ingredients: { name: string; qty: number; unit: string; note: string | null }[];
+  steps: RecipeStep[];
+  ratings: Rating[];
+}

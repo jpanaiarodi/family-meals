@@ -1,0 +1,204 @@
+import { useEffect, useState } from 'react';
+import type { EditableStep, Household, Recipe as RecipeT, RecipeStep } from '../../shared/types';
+import { api, ApiError } from '../api';
+import { Segmented } from '../components/Segmented';
+import { Timer } from '../components/Timer';
+import { fmtDate } from '../week';
+
+const amount = (qty: number, unit: string) => (unit === 'each' ? `${qty}` : `${qty} ${unit}`);
+
+function Callouts({ step, household }: { step: RecipeStep; household: Household }) {
+  if (!step.callouts.length) return null;
+  return (
+    <ul className="callouts">
+      {step.callouts.map((c, i) => {
+        const m = household.members.find((x) => x.id === c.member_id);
+        return <li key={i} style={{ borderColor: m?.color }}><span className="dot" style={{ background: m?.color }} aria-label={m?.name}>{m?.name[0]}</span>{c.text}</li>;
+      })}
+    </ul>
+  );
+}
+
+function CookMode({ recipe, household, onClose }: { recipe: RecipeT; household: Household; onClose: () => void }) {
+  const [i, setI] = useState(0);
+  const step = recipe.steps[i];
+  // Keep the screen on while cooking, where the browser allows it
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<typeof lock> } }).wakeLock?.request('screen')
+      .then((l) => { lock = l; }).catch(() => {});
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') setI((n) => Math.min(recipe.steps.length - 1, n + 1));
+      if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1));
+      if (e.key === 'Escape') onClose();
+    };
+    addEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); lock?.release().catch(() => {}); };
+  }, [recipe.steps.length, onClose]);
+
+  return (
+    <div className="cookmode" role="dialog" aria-modal="true" aria-label={`Cook mode: ${recipe.title}`}>
+      <header>
+        <span>Step {i + 1} of {recipe.steps.length}</span>
+        <button type="button" className="pill" onClick={onClose}>Done cooking</button>
+      </header>
+      <div className="progressbar" aria-hidden="true"><span style={{ width: `${((i + 1) / recipe.steps.length) * 100}%` }} /></div>
+      <main>
+        <h1>{step.title}</h1>
+        <p>{step.text}</p>
+        {step.timer_min ? <Timer key={i} minutes={step.timer_min} big /> : null}
+        <Callouts step={step} household={household} />
+      </main>
+      <footer>
+        <button type="button" className="pill" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Back</button>
+        {i < recipe.steps.length - 1
+          ? <button type="button" className="pill on" onClick={() => setI(i + 1)}>Next ›</button>
+          : <button type="button" className="pill on" onClick={onClose}>Finish</button>}
+      </footer>
+    </div>
+  );
+}
+
+function Editor({ recipe, onSaved, onCancel }: { recipe: RecipeT; onSaved: () => void; onCancel: () => void }) {
+  const [steps, setSteps] = useState<EditableStep[]>(recipe.steps.map(({ title, text, timer_min }) => ({ title, text, timer_min })));
+  const [error, setError] = useState('');
+  const set = (i: number, patch: Partial<EditableStep>) => setSteps((s) => s.map((x, n) => (n === i ? { ...x, ...patch } : x)));
+  const move = (i: number, by: number) => setSteps((s) => {
+    const j = i + by; if (j < 0 || j >= s.length) return s;
+    const c = [...s]; [c[i], c[j]] = [c[j], c[i]]; return c;
+  });
+  const save = async (value: EditableStep[] | null) => {
+    try { await api.saveRecipe(recipe.remix_id, value); onSaved(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : 'Could not save'); }
+  };
+  return (
+    <div className="editor">
+      <p className="small">Your version replaces the built steps for this dish every time it comes up. Plate notes for each person still get added at the end.</p>
+      {steps.map((s, i) => (
+        <fieldset key={i} className="card">
+          <legend>Step {i + 1}</legend>
+          <label>Title<input value={s.title} maxLength={80} onChange={(e) => set(i, { title: e.target.value })} /></label>
+          <label>What to do<textarea rows={3} value={s.text} maxLength={1000} onChange={(e) => set(i, { text: e.target.value })} /></label>
+          <div className="row">
+            <label className="mins">Timer (min)<input type="number" inputMode="numeric" min={0} max={600} value={s.timer_min ?? ''}
+              onChange={(e) => set(i, { timer_min: e.target.value ? Math.round(Number(e.target.value)) || null : null })} /></label>
+            <span className="grow" />
+            <button type="button" className="iconbtn" aria-label={`Move step ${i + 1} up`} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className="iconbtn" aria-label={`Move step ${i + 1} down`} onClick={() => move(i, 1)}>↓</button>
+            <button type="button" className="iconbtn" aria-label={`Delete step ${i + 1}`} onClick={() => setSteps((x) => x.filter((_, n) => n !== i))}>×</button>
+          </div>
+        </fieldset>
+      ))}
+      <button type="button" className="pill" onClick={() => setSteps((s) => [...s, { title: '', text: '', timer_min: null }])}>+ Add a step</button>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row actions">
+        <button type="button" className="pill on" onClick={() => save(steps)}>Save my version</button>
+        <button type="button" className="pill" onClick={onCancel}>Cancel</button>
+        {recipe.custom && <button type="button" className="pill" onClick={() => save(null)}>Use the built recipe</button>}
+      </div>
+    </div>
+  );
+}
+
+export default function Recipe({ date, household }: { date: string; household: Household }) {
+  const [recipe, setRecipe] = useState<RecipeT | null>(null);
+  const [error, setError] = useState('');
+  const [view, setView] = useState<'steps' | 'ingredients'>('steps');
+  const [cooking, setCooking] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const load = () => api.recipe(date).then(setRecipe).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load the recipe'));
+  useEffect(() => { setRecipe(null); setError(''); load(); }, [date]);
+
+  const rate = async (member_id: number, patch: { thumbs?: 1 | -1 | null; ate_it?: boolean }) => {
+    if (!recipe) return;
+    setRecipe({ ...recipe, ratings: [...recipe.ratings.filter((r) => r.member_id !== member_id),
+      { member_id, thumbs: null, ate_it: false, ...recipe.ratings.find((r) => r.member_id === member_id), ...patch }] });
+    try {
+      const r = await api.rate({ remix_id: recipe.remix_id, date, member_id, ...patch });
+      setNotice(r.retired ? 'Two thumbs down: this one is off the rotation.' : patch.ate_it ? 'Added to his safe foods!' : '');
+    } catch { setNotice('Could not save that rating'); load(); }
+  };
+
+  return (
+    <section className="narrow">
+      <a href="#plan" className="back">‹ Plan</a>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!recipe ? (!error && <p className="muted">Loading…</p>) : (
+        <>
+          <div className="eyebrow">{fmtDate(date, { weekday: 'long', month: 'short', day: 'numeric' })} · {recipe.core_meal}</div>
+          <h1>{recipe.title}</h1>
+          <div className="chips">
+            {recipe.minutes != null && <span className="chip">{recipe.minutes} min</span>}
+            {recipe.cook_twice && <span className="chip green">Cook 2× · amounts doubled</span>}
+            {recipe.custom && <span className="chip peach">Your version</span>}
+          </div>
+
+          {editing ? (
+            <Editor recipe={recipe} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />
+          ) : (
+            <>
+              <div className="row actions">
+                <button type="button" className="pill on" onClick={() => setCooking(true)}>Start cook mode</button>
+                <button type="button" className="pill" onClick={() => setEditing(true)}>Edit steps</button>
+              </div>
+              <Segmented label="Recipe view" value={view} onChange={setView}
+                options={[{ id: 'steps', label: 'Steps' }, { id: 'ingredients', label: 'Ingredients' }] as const} />
+
+              {view === 'ingredients' ? (
+                <ul className="card ingredients">
+                  {recipe.ingredients.map((i) => (
+                    <li key={i.name + i.unit}>
+                      <span className="grow"><span>{i.name}</span>{i.note && <span className="small">{i.note}</span>}</span>
+                      <strong>{amount(i.qty, i.unit)}</strong>
+                    </li>
+                  ))}
+                  {recipe.ingredients.length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
+                </ul>
+              ) : (
+                <ol className="steps">
+                  {recipe.steps.map((s, n) => (
+                    <li key={n} className="card">
+                      <span className="stepnum" aria-hidden="true">{n + 1}</span>
+                      <div className="grow">
+                        <div className="steptop"><strong>{s.title}</strong>{s.timer_min ? <Timer minutes={s.timer_min} /> : null}</div>
+                        <p>{s.text}</p>
+                        <Callouts step={s} household={household} />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              <section className="card rating">
+                <h2>How was it?</h2>
+                {household.members.map((m) => {
+                  const r = recipe.ratings.find((x) => x.member_id === m.id);
+                  return (
+                    <div key={m.id} className="raterow">
+                      <span className="dot big" style={{ background: m.color }} aria-hidden="true">{m.name[0]}</span>
+                      <span className="grow">{m.name}</span>
+                      {m.kind === 'child' ? (
+                        <button type="button" className={`pill ${r?.ate_it ? 'on' : ''}`} aria-pressed={!!r?.ate_it} onClick={() => rate(m.id, { ate_it: !r?.ate_it })}>
+                          {r?.ate_it ? `${m.name} ate it! ✓` : `${m.name} ate it!`}
+                        </button>
+                      ) : (
+                        <>
+                          <button type="button" className={`thumb ${r?.thumbs === 1 ? 'on' : ''}`} aria-pressed={r?.thumbs === 1} aria-label={`${m.name}: thumbs up`} onClick={() => rate(m.id, { thumbs: r?.thumbs === 1 ? null : 1 })}>👍</button>
+                          <button type="button" className={`thumb ${r?.thumbs === -1 ? 'on' : ''}`} aria-pressed={r?.thumbs === -1} aria-label={`${m.name}: thumbs down`} onClick={() => rate(m.id, { thumbs: r?.thumbs === -1 ? null : -1 })}>👎</button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+                {notice && <p className="small" role="status">{notice}</p>}
+              </section>
+            </>
+          )}
+        </>
+      )}
+      {cooking && recipe && <CookMode recipe={recipe} household={household} onClose={() => setCooking(false)} />}
+    </section>
+  );
+}

@@ -15,7 +15,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 
 async function load(env: Env, hid: number, dates: string[]) {
   const db = env.DB;
-  const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, personal] = await db.batch([
+  const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, retired, personal] = await db.batch([
     db.prepare('SELECT cook_nights, cook_twice, weeknight_max_min, no_repeat_weeks FROM households WHERE id = ?').bind(hid),
     db.prepare('SELECT id, name, minutes, favorite, good_cook_twice FROM core_meals WHERE household_id = ?').bind(hid),
     db.prepare(`SELECT cmb.core_meal_id, b.id, b.kind, b.name FROM core_meal_bricks cmb JOIN bricks b ON b.id = cmb.brick_id
@@ -30,6 +30,8 @@ async function load(env: Env, hid: number, dates: string[]) {
     db.prepare('SELECT bi.brick_id, i.tags FROM brick_ingredients bi JOIN ingredients i ON i.id = bi.ingredient_id'),
     db.prepare(`SELECT l.date, l.item FROM school_lunch l JOIN members m ON m.id = l.member_id
                 WHERE m.household_id = ? AND l.date BETWEEN ? AND ?`).bind(hid, dates[0], dates[6]),
+    db.prepare(`SELECT r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id
+                WHERE c.household_id = ? AND r.status = 'retired'`).bind(hid),
     db.prepare(`SELECT pm.name, pm.tags, pm.note FROM personal_meals pm JOIN members m ON m.id = pm.member_id
                 WHERE m.household_id = ? AND (pm.usual = 1 OR pm.id IN (SELECT personal_meal_id FROM personal_picks WHERE week_of = ?))`).bind(hid, dates[0]),
   ]);
@@ -46,6 +48,8 @@ async function load(env: Env, hid: number, dates: string[]) {
   const windowStart = new Date(Date.parse(dates[0]) - settings.no_repeat_weeks * 7 * dayMs).toISOString().slice(0, 10);
   const recentCombos = new Set(hist.filter((h) => h.date >= windowStart)
     .map((h) => [h.core_meal_id, h.protein_id ?? 0, h.veg_id ?? 0, h.flavor_id ?? 0, h.carb_id ?? 0].join('|')));
+  // Thumbs-down remixes count as "made recently" forever, so the planner steers around them
+  for (const h of retired.results as typeof hist) recentCombos.add([h.core_meal_id, h.protein_id ?? 0, h.veg_id ?? 0, h.flavor_id ?? 0, h.carb_id ?? 0].join('|'));
 
   const byMember = <T extends { member_id: number }>(rows: unknown[], id: number) => (rows as T[]).filter((r) => r.member_id === id);
   const people: PlateMember[] = (members.results as { id: number; name: string; kind: 'adult' | 'child' }[]).map((m) => ({

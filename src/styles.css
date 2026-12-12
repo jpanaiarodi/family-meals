@@ -159,3 +159,46 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
   .dayside { flex-direction: row; align-items: center; align-self: stretch; justify-content: space-between; margin-top: auto; }
   .prep ul { columns: 2; column-gap: 24px; }
 }
+
+/* Recipes */
+.back { display: inline-block; margin-bottom: 8px; font-weight: 600; text-decoration: none; min-height: 32px; }
+.dishlink { color: inherit; text-decoration: none; }
+.dishlink:hover { text-decoration: underline; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions { margin: 12px 0 4px; }
+.steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.steps li { display: flex; gap: 12px; }
+.stepnum { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font: 700 14px 'Bricolage Grotesque', sans-serif; }
+.steptop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.steps p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--body); }
+.callouts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.callouts li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-left: 3px solid; border-radius: 6px; background: #F6F4EE; font-size: 13px; line-height: 1.4; }
+.timer { flex-shrink: 0; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--green); background: var(--card); color: var(--green); font-weight: 700; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.timer.on { background: var(--green); color: #fff; }
+.timer.done { background: #A3261B; border-color: #A3261B; color: #fff; }
+.timer.big { min-height: 64px; padding: 0 28px; font-size: 24px; }
+.ingredients { list-style: none; margin: 12px 0 0; padding: 4px 16px; }
+.ingredients li { display: flex; gap: 12px; align-items: center; min-height: 44px; border-bottom: 1px solid #EFECE4; font-size: 15px; }
+.ingredients li:last-child { border-bottom: 0; }
+.rating { margin-top: 14px; }
+.rating h2 { font-size: 16px; margin-bottom: 6px; }
+.raterow { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.thumb { width: 48px; height: 44px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); font-size: 20px; cursor: pointer; filter: grayscale(1); opacity: .7; }
+.thumb.on { filter: none; opacity: 1; border-color: var(--green); background: var(--green-bg); }
+.cookmode { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); }
+.cookmode header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: var(--muted); }
+.progressbar { height: 6px; background: var(--sunk); border-radius: 3px; margin: 12px 0; overflow: hidden; }
+.progressbar span { display: block; height: 100%; background: var(--green); transition: width .2s; }
+.cookmode main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 8px 0; max-width: 760px; width: 100%; margin: 0 auto; }
+.cookmode h1 { font-size: 34px; line-height: 1.1; }
+.cookmode main p { margin: 0; font-size: 22px; line-height: 1.5; }
+.cookmode .callouts li { font-size: 17px; }
+.cookmode footer { display: flex; justify-content: space-between; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto; }
+.cookmode footer .pill { flex: 1; min-height: 56px; font-size: 17px; }
+.editor fieldset { border: 1px solid var(--line); margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.editor legend { font-weight: 700; font-size: 13px; padding: 0 4px; }
+.editor label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.editor input, .editor textarea { font: 400 16px Inter, sans-serif; padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; background: #FAF9F6; color: var(--ink); }
+.editor .mins input { width: 110px; }
+.editor .iconbtn { width: 44px; height: 44px; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .progressbar span { transition: none; } }
