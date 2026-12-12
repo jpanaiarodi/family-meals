@@ -1,4 +1,4 @@
-import type { CoreMeal, Household, MemberPatch, PersonalWeek, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
+import type { CoreMeal, Household, MemberPatch, PersonalWeek, PrepList, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -21,6 +21,10 @@ const httpApi = {
   patchMember: (id: number, patch: MemberPatch) =>
     call<{ ok: true }>(`/members/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   meals: () => call<CoreMeal[]>('/meals'),
+  generatePlan: (week: string) => call<{ ok: true }>('/plan/generate', { method: 'POST', body: JSON.stringify({ week }) }),
+  swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
+  prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
+  checkPrep: (id: number, done: boolean) => call<{ ok: true }>(`/prep/${id}`, { method: 'PATCH', body: JSON.stringify({ done }) }),
   personal: (week: string) => call<PersonalWeek>(`/personal?week=${week}`),
   pick: (personal_meal_id: number, week: string, picked: boolean) =>
     call<{ ok: true }>('/personal/picks', { method: 'PUT', body: JSON.stringify({ personal_meal_id, week, picked }) }),

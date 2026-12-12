@@ -1,45 +1,75 @@
 import { useEffect, useState } from 'react';
-import type { Household, WeekPlan } from '../../shared/types';
-import { api } from '../api';
+import type { Household, PlanDay, PrepList, WeekPlan } from '../../shared/types';
+import { api, ApiError } from '../api';
 import { Icon } from '../icons';
 import { fmtDate, openingWeek, shiftWeek } from '../week';
 
-const shift = shiftWeek;
 const fmt = fmtDate;
 
 export default function Plan({ household }: { household: Household }) {
   const [week, setWeek] = useState<string>(openingWeek);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
+  const [prep, setPrep] = useState<PrepList | null>(null);
+  const [busy, setBusy] = useState<string | null>(null); // 'week' or a date being swapped
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setError(null);
-    api.plan(week).then(setPlan).catch(() => setError('Could not load this week'));
-  }, [week]);
+  const load = (w: string) =>
+    Promise.all([api.plan(w), api.prep(w)])
+      .then(([p, t]) => { setPlan(p); setPrep(t); })
+      .catch(() => setError('Could not load this week'));
+  useEffect(() => { setError(null); setConfirming(false); load(week); }, [week]);
+
+  const run = async (key: string, job: () => Promise<unknown>) => {
+    setBusy(key); setError(null); setConfirming(false);
+    try { await job(); await load(plan?.week_of ?? week); }
+    catch (e) { setError(e instanceof ApiError ? e.message : 'Something went wrong'); }
+    setBusy(null);
+  };
+  const planWeek = () => run('week', () => api.generatePlan(plan?.week_of ?? week));
+  const swap = (d: PlanDay) => run(d.date, () => api.swapDay(d.date));
+  const tick = async (id: number, done: boolean) => {
+    setPrep((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, done } : t)) });
+    try { await api.checkPrep(id, done); } catch { setPrep((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, done: !done } : t)) }); }
+  };
 
   const member = (id: number) => household.members.find((m) => m.id === id);
   const cooks = plan?.days.filter((d) => d.kind === 'cook').length ?? 0;
   const lefts = plan?.days.filter((d) => d.kind === 'leftover').length ?? 0;
+  const planned = cooks > 0;
 
   return (
     <section>
       <div className="weekbar">
-        <button className="iconbtn" aria-label="Previous week" onClick={() => plan && setWeek(shift(plan.week_of, -7))}><Icon name="left" /></button>
+        <button className="iconbtn" aria-label="Previous week" onClick={() => plan && setWeek(shiftWeek(plan.week_of, -7))}><Icon name="left" /></button>
         <div>
           <div className="eyebrow">{plan ? `Week of ${fmt(plan.week_of, { month: 'short', day: 'numeric' })}` : ' '}</div>
           <h1>This week's dinners</h1>
         </div>
-        <button className="iconbtn" aria-label="Next week" onClick={() => plan && setWeek(shift(plan.week_of, 7))}><Icon name="right" /></button>
+        <button className="iconbtn" aria-label="Next week" onClick={() => plan && setWeek(shiftWeek(plan.week_of, 7))}><Icon name="right" /></button>
       </div>
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {plan && (
         <>
-          <div className="chips">
-            <span className="chip green">{cooks} cook nights</span>
-            <span className="chip orange">{lefts} leftover nights</span>
-            <span className="chip">Prep day: Sunday</span>
+          <div className="chips planbar">
+            {planned && <span className="chip green">{cooks} cook nights</span>}
+            {planned && lefts > 0 && <span className="chip orange">{lefts} leftover nights</span>}
+            <span className="spacer" />
+            {!planned ? (
+              <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Plan my week'}</button>
+            ) : confirming ? (
+              <span className="confirm">
+                Replace this week?
+                <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>Yes, re-plan</button>
+                <button type="button" className="pill" onClick={() => setConfirming(false)}>Keep it</button>
+              </span>
+            ) : (
+              <button type="button" className="pill" onClick={() => setConfirming(true)} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Re-plan week'}</button>
+            )}
           </div>
+          {!planned && <div className="card dashed muted">Nothing planned yet. <strong>Plan my week</strong> picks dinners from your core 10 using your house rules, writes the Sunday prep list and updates the shopping list.</div>}
+
           <ol className="week">
             {plan.days.map((d) => (
               <li key={d.date} className={`daycard ${d.kind}`}>
@@ -50,28 +80,45 @@ export default function Plan({ household }: { household: Household }) {
                 <div className="body">
                   <div className="title">
                     {d.kind === 'empty' ? <span className="muted">Nothing planned</span>
+                      : d.kind === 'free' || d.kind === 'out' ? <span className="muted">Free night</span>
                       : d.kind === 'leftover' ? `Leftovers: ${d.title}` : d.title}
                   </div>
                   {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
+                  {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
                   {d.plates.length > 0 && (
                     <ul className="plates">
                       {d.plates.map((p) => {
                         const m = member(p.member_id);
-                        return (
-                          <li key={p.member_id}>
-                            <span className="dot" style={{ background: m?.color }}>{m?.name[0]}</span>
-                            {p.note}
-                          </li>
-                        );
+                        return <li key={p.member_id}><span className="dot" style={{ background: m?.color }} aria-label={m?.name}>{m?.name[0]}</span>{p.note}</li>;
                       })}
                     </ul>
                   )}
                 </div>
-                {d.cook_twice && <span className="chip green small">Cook 2×</span>}
-                {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
+                <div className="dayside">
+                  {d.cook_twice && <span className="chip green small">Cook 2×</span>}
+                  {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
+                  {d.kind === 'cook' && (
+                    <button type="button" className="swap" onClick={() => swap(d)} disabled={!!busy} aria-label={`Swap ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
+                      {busy === d.date ? '…' : '↻ Swap'}
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
+
+          {prep && prep.tasks.length > 0 && (
+            <section className="card prep">
+              <header><h2>Sunday prep</h2><span className="small">{prep.tasks.filter((t) => t.done).length} of {prep.tasks.length} done</span></header>
+              <ul>
+                {prep.tasks.map((t) => (
+                  <li key={t.id} className={t.done ? 'done' : ''}>
+                    <label><input type="checkbox" checked={t.done} onChange={(e) => tick(t.id, e.target.checked)} />{t.task}</label>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </section>
