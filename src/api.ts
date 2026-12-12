@@ -1,4 +1,4 @@
-import type { Household, MemberPatch, SessionUser, WeekPlan } from '../shared/types';
+import type { CoreMeal, Household, MemberPatch, PersonalWeek, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -20,7 +20,21 @@ const httpApi = {
   plan: (week?: string) => call<WeekPlan>(`/plan${week ? `?week=${week}` : ''}`),
   patchMember: (id: number, patch: MemberPatch) =>
     call<{ ok: true }>(`/members/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  meals: () => call<CoreMeal[]>('/meals'),
+  personal: (week: string) => call<PersonalWeek>(`/personal?week=${week}`),
+  pick: (personal_meal_id: number, week: string, picked: boolean) =>
+    call<{ ok: true }>('/personal/picks', { method: 'PUT', body: JSON.stringify({ personal_meal_id, week, picked }) }),
+  shopping: (week: string) => call<ShoppingList>(`/shopping?week=${week}`),
+  buildShopping: (week: string) => call<ShoppingList>('/shopping/generate', { method: 'POST', body: JSON.stringify({ week }) }),
+  addExtra: (name: string, week: string) => call<{ id: number }>('/shopping/items', { method: 'POST', body: JSON.stringify({ name, week }) }),
+  checkItem: (id: number, checked: boolean) => call<{ ok: true }>(`/shopping/items/${id}`, { method: 'PATCH', body: JSON.stringify({ checked }) }),
+  deleteItem: (id: number) => call<{ ok: true }>(`/shopping/items/${id}`, { method: 'DELETE' }),
 };
 
 // `npm run build:claude` makes the test build that runs inside Claude
-export const api = import.meta.env.VITE_TARGET === 'claude' ? claudeApi : httpApi;
+// The Claude test build only covers the step-1 screens; newer calls fail there with a clear error.
+export const api: typeof httpApi = import.meta.env.VITE_TARGET === 'claude'
+  ? new Proxy(claudeApi as unknown as typeof httpApi, {
+      get: (t, k: string) => (k in t ? (t as any)[k] : () => Promise.reject(new ApiError(501, 'Not in the Claude test build yet'))),
+    })
+  : httpApi;

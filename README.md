@@ -38,6 +38,10 @@ npm start                     # http://localhost:8787
 
 The API verifies the Access token on every request, so the app stays locked even if someone finds the URL.
 
+## Database changes
+
+New tables arrive as numbered files in `migrations/`. After pulling, run `npm run db:migrate:remote` (and any new `db/seed-*.sql` named in the commit) before or right after deploying.
+
 ## What's in step 1
 
 | Path | What it does |
@@ -65,9 +69,9 @@ The API verifies the Access token on every request, so the app stays locked even
 
 1. ✅ **Foundations:** repo, Pages, D1, Access, schema + seed, `/api/me`
 2. **Family & goals:** members, goals dropdown, targets, avoids, safe foods
-3. **Meal library:** core 10, bricks, remixes, recipes, link import
+3. 🚧 **Meal library:** core 10 with swaps, everyone's breakfast/lunch/snack meals, shopping list by section, recipe or person (branch `meal-library`). Still to come: recipe steps + cook mode, link import
 4. **Week planner + rules engine:** the rules above, plus the Sunday prep list
-5. **Shopping + pantry:** per-store lists, have/low/out, use-soon
+5. **Shopping + pantry:** ✅ list built from the plan; still to come: pantry screen, per-store view
 6. **Today + tracking:** autopilot defaults, USDA macros, per-person bars
 7. **AI remixes:** draft → cook → 👍 → joins the rotation
 8. **Desktop layout:** 7-column week, side panel for shopping/pantry

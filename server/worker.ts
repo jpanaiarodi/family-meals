@@ -6,6 +6,13 @@ import { onRequestGet as me } from './api/me';
 import { onRequestGet as household } from './api/household';
 import { onRequestGet as plan } from './api/plan';
 import { onRequestPatch as patchMember } from './api/members/[id]';
+import { onRequestGet as meals } from './api/meals';
+import { onRequestGet as personal } from './api/personal';
+import { onRequestPut as putPick } from './api/personal/picks';
+import { onRequestGet as shopping } from './api/shopping';
+import { onRequestPost as generate } from './api/shopping/generate';
+import { onRequestPost as addItem } from './api/shopping/items';
+import { onRequestPatch as patchItem, onRequestDelete as deleteItem } from './api/shopping/items/[id]';
 
 type Handler = (ctx: any) => Promise<Response> | Response;
 const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]][] = [
@@ -13,6 +20,14 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['GET', /^\/api\/household$/, household, []],
   ['GET', /^\/api\/plan$/, plan, []],
   ['PATCH', /^\/api\/members\/(\d+)$/, patchMember, ['id']],
+  ['GET', /^\/api\/meals$/, meals, []],
+  ['GET', /^\/api\/personal$/, personal, []],
+  ['PUT', /^\/api\/personal\/picks$/, putPick, []],
+  ['GET', /^\/api\/shopping$/, shopping, []],
+  ['POST', /^\/api\/shopping\/generate$/, generate, []],
+  ['POST', /^\/api\/shopping\/items$/, addItem, []],
+  ['PATCH', /^\/api\/shopping\/items\/(\d+)$/, patchItem, ['id']],
+  ['DELETE', /^\/api\/shopping\/items\/(\d+)$/, deleteItem, ['id']],
 ];
 
 export default {

@@ -2,19 +2,10 @@ import { useEffect, useState } from 'react';
 import type { Household, WeekPlan } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../icons';
+import { fmtDate, openingWeek, shiftWeek } from '../week';
 
-const day = (iso: string) => new Date(`${iso}T12:00:00Z`);
-const shift = (iso: string, days: number) => {
-  const d = day(iso); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
-};
-// Opening week, from the phone's own clock: on Saturday jump to next week,
-// the one Sunday prep is for.
-function openingWeek(): string {
-  const d = new Date();
-  if (d.getDay() === 6) d.setDate(d.getDate() + 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => day(iso).toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
+const shift = shiftWeek;
+const fmt = fmtDate;
 
 export default function Plan({ household }: { household: Household }) {
   const [week, setWeek] = useState<string>(openingWeek);
