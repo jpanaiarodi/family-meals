@@ -50,17 +50,19 @@ export default function Nutrition() {
   useEffect(() => { load(); }, []);
 
   const lookupAll = async () => {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setProgress('Asking USDA… this takes a few seconds per batch.');
     try {
       let matched = 0;
       for (let i = 0; i < 20; i++) {
         const r = await api.lookupNutrition();
         matched += r.done.length;
         setProgress(`Looked up ${matched}… ${r.remaining} to go`);
+        if (r.errors?.length) setError(`Some didn't work: ${r.errors[0]}`);
         if (r.remaining === 0 || r.done.length === 0) break;
+        load();
       }
       setProgress('Done. Give the matches a quick look below.');
-    } catch (e) { setError(e instanceof ApiError ? e.message : 'Lookup failed'); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'Lookup failed'); setProgress(''); }
     setBusy(false); load();
   };
 

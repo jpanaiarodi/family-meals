@@ -28,7 +28,7 @@ const httpApi = {
   pantry: () => call<PantryItem[]>('/pantry'),
   today: (date: string) => call<TodayData>(`/today?date=${date}`),
   nutrition: () => call<NutritionRow[]>('/nutrition'),
-  lookupNutrition: () => call<{ done: { name: string; matched: string | null }[]; remaining: number }>('/nutrition/lookup', { method: 'POST' }),
+  lookupNutrition: () => call<{ done: { name: string; matched: string | null }[]; remaining: number; errors?: string[] }>('/nutrition/lookup', { method: 'POST' }),
   patchNutrition: (id: number, body: { fdc_id?: number; unit_grams?: Record<string, number | null>; status?: 'checked' | 'missing' }) =>
     call<{ ok: true }>(`/nutrition/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   setPantry: (ingredientId: number, status: PantryStatus | null, use_soon = false) =>

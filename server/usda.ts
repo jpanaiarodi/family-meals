@@ -82,10 +82,19 @@ export function readPortions(food: FoodDetail): Record<string, number> {
   return out;
 }
 
+/** An error USDA gave for one food: no point retrying it. */
+export class UsdaRejected extends Error {}
+
 async function get<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new Error('USDA took too long to answer. Try again in a minute.');
+  }
   if (res.status === 403) throw new Error('USDA rejected the key. Check USDA_API_KEY.');
   if (res.status === 429) throw new Error('USDA rate limit reached. Try again in an hour.');
+  if (res.status === 400 || res.status === 404) throw new UsdaRejected(`USDA couldn't use that search (${res.status})`);
   if (!res.ok) throw new Error(`USDA error ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -96,16 +105,31 @@ export async function fetchFood(key: string, fdcId: number): Promise<Match> {
 }
 
 /** Best USDA match for an ingredient: an exact description first, else the top whole-food result. */
+async function search(key: string, query: string, dataType: string) {
+  const params = new URLSearchParams({ api_key: key, query, pageSize: '10', dataType });
+  return (await get<{ foods?: { fdcId: number; description: string }[] }>(`${API}/foods/search?${params}`)).foods ?? [];
+}
+
+/** Best USDA match for an ingredient: an exact description first, else the top whole-food result. */
 export async function lookup(key: string, name: string): Promise<Match | null> {
-  const query = QUERY[name] ?? name;
-  const params = new URLSearchParams({ api_key: key, query, pageSize: '10', dataType: 'Foundation,SR Legacy' });
-  let r = await get<{ foods?: { fdcId: number; description: string }[] }>(`${API}/foods/search?${params}`);
-  if (!r.foods?.length) {
-    params.set('dataType', 'Survey (FNDDS)');
-    r = await get<{ foods?: { fdcId: number; description: string }[] }>(`${API}/foods/search?${params}`);
+  const curated = QUERY[name];
+  const attempts = curated ? [curated, name] : [name];
+  for (const query of attempts) {
+    // Some symbols (%, /, parentheses) can make USDA reject a search; then try simpler words
+    const variants = [query, query.replace(/[^A-Za-z0-9, ]+/g, ' ').replace(/\s+/g, ' ').trim()];
+    for (const q of [...new Set(variants)]) {
+      let foods: { fdcId: number; description: string }[] = [];
+      try {
+        foods = await search(key, q, 'Foundation,SR Legacy');
+        if (!foods.length) foods = await search(key, q, 'Survey (FNDDS)');
+      } catch (e) {
+        if (e instanceof UsdaRejected) continue;
+        throw e;
+      }
+      if (!foods.length) continue;
+      const exact = foods.find((f) => f.description.toLowerCase() === query.toLowerCase());
+      return fetchFood(key, (exact ?? foods[0]).fdcId);
+    }
   }
-  const foods = r.foods ?? [];
-  if (!foods.length) return null;
-  const exact = foods.find((f) => f.description.toLowerCase() === query.toLowerCase());
-  return fetchFood(key, (exact ?? foods[0]).fdcId);
+  return null;
 }
