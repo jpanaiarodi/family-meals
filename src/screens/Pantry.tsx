@@ -29,7 +29,7 @@ export default function Pantry() {
   const counts = { low: (items ?? []).filter((i) => i.status === 'low').length, out: (items ?? []).filter((i) => i.status === 'out').length };
 
   return (
-    <section className="narrow">
+    <section className="narrow widen">
       <div className="eyebrow">Tap the status: have → low → out</div>
       <h1>Pantry</h1>
       {soon.length > 0 && (
@@ -53,7 +53,7 @@ export default function Pantry() {
           {view === 'mine' ? <>Nothing tracked yet. Switch to <strong>All items</strong> and tap <strong>+ Track</strong> on what you keep at home.</> : 'No matches.'}
         </div>
       ) : (
-        <div className="list">
+        <div className="list masonry">
           {SECTIONS.map((s) => {
             const xs = shown.filter((i) => i.section === s);
             if (!xs.length) return null;

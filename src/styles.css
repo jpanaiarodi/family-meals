@@ -279,3 +279,27 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
   appearance: none; -webkit-appearance: none; font-size: 12px; color: var(--muted); text-overflow: ellipsis; cursor: pointer; }
 .items li.done .storepick { opacity: .5; }
 .newfood { flex-wrap: wrap; }
+
+/* ---------- Desktop (≥ 1100 px): use the width ---------- */
+.widepage { max-width: 1280px; }
+@media (min-width: 1100px) {
+  .narrow.widen { max-width: 1280px; }
+  .list.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  /* Shop and Pantry: sections flow into columns like a newspaper */
+  .list.masonry { display: block; columns: 2; column-gap: 16px; }
+  .list.masonry > div { display: inline-block; width: 100%; break-inside: avoid; margin-bottom: 14px; }
+  /* Today: everyone side by side */
+  .daycols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .personday { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .personhead { display: flex; align-items: center; gap: 10px; font-size: 18px; margin: 4px 0 0; }
+  .personday .meal-today { flex-wrap: wrap; }
+  .personday .slotname { width: 100%; }
+  /* Recipe: ingredients stay in view beside the steps */
+  .recipecols { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 8px; }
+  .recipecols aside { position: sticky; top: 24px; }
+  .recipecols h2 { font-size: 16px; margin: 0 0 8px; }
+  .widepage.recipe .rating { max-width: 640px; margin-left: auto; }
+}
+@media (min-width: 1500px) {
+  .list.masonry { columns: 3; }
+}

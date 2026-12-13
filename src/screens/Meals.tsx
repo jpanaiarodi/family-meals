@@ -81,7 +81,7 @@ function Dinners() {
         {editing !== 'new' && <button type="button" className="pill on" onClick={() => setEditing('new')}>+ New dinner</button>}
       </div>
       {editing === 'new' && form()}
-      <div className="list">
+      <div className="list cols">
         {meals.map((m) => editing === m.id ? <div key={m.id}>{form(m)}</div> : (
           <details key={m.id} className="card meal">
             <summary>
@@ -167,7 +167,7 @@ function MyMeals({ household }: { household: Household }) {
       )}
       {error && <p className="error">{error}</p>}
       {!meals ? <p className="muted">Loading…</p> : (
-        <div className="list">
+        <div className="list cols">
           {SLOTS.map(({ slot, label }) => {
             const inSlot = mine.filter((m) => m.slot === slot);
             const usual = inSlot.find((m) => m.usual);
@@ -213,7 +213,7 @@ function MyMeals({ household }: { household: Household }) {
 export default function Meals({ household }: { household: Household }) {
   const [tab, setTab] = useState<'dinners' | 'mine'>('dinners');
   return (
-    <section className="narrow">
+    <section className="narrow widen">
       <div className="eyebrow">Your rotation</div>
       <h1>Meals</h1>
       <Segmented label="Meal type" value={tab} onChange={setTab}

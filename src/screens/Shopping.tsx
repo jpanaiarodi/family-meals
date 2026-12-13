@@ -80,7 +80,7 @@ export default function Shopping({ household }: { household: Household }) {
 
   const done = items.filter((i) => i.checked).length;
   return (
-    <section className="narrow">
+    <section className="narrow widen">
       <div className="eyebrow">Week of {fmtDate(week, { month: 'short', day: 'numeric' })} · dinners + everyone's meals</div>
       <div className="titlebar">
         <h1>Shopping list</h1>
@@ -101,7 +101,7 @@ export default function Shopping({ household }: { household: Household }) {
       {!list ? <p className="muted">Loading…</p> : items.length === 0 ? (
         <div className="card dashed muted">No list yet for this week. Tap <strong>Build from plan</strong>.</div>
       ) : (
-        <div className="list">
+        <div className="list masonry">
           {groups.map((g) => (
             <div key={g.key}>
               <div className="grouphead"><span>{g.label}</span><span>{g.note}</span></div>

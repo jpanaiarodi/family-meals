@@ -4,8 +4,17 @@ import { api, ApiError } from '../api';
 import { Segmented } from '../components/Segmented';
 import { Timer } from '../components/Timer';
 import { fmtDate } from '../week';
+import { useWide } from '../useWide';
 
-const amount = (qty: number, unit: string) => (unit === 'each' ? `${qty}` : `${qty} ${unit}`);
+/** Kitchen-friendly amounts: nearest ¼, shown as fractions (3.94 jar → 4 jar, 1.49 cup → 1½ cup). */
+const FRAC: Record<number, string> = { 0: '', 1: '¼', 2: '½', 3: '¾' };
+export function kitchen(qty: number): string {
+  const q = Math.max(0.25, Math.round(qty * 4) / 4);
+  const whole = Math.floor(q);
+  const frac = FRAC[Math.round((q - whole) * 4)];
+  return whole ? `${whole}${frac}` : frac;
+}
+const amount = (qty: number, unit: string) => (unit === 'each' ? kitchen(qty) : `${kitchen(qty)} ${unit}`);
 
 function Callouts({ step, household }: { step: RecipeStep; household: Household }) {
   if (!step.callouts.length) return null;
@@ -121,8 +130,9 @@ export default function Recipe({ date, household }: { date: string; household: H
     } catch { setNotice('Could not save that rating'); load(); }
   };
 
+  const wide = useWide();
   return (
-    <section className="narrow">
+    <section className={wide ? 'widepage recipe' : 'narrow'}>
       <a href="#plan" className="back">‹ Plan</a>
       {error && <p className="error" role="alert">{error}</p>}
       {!recipe ? (!error && <p className="muted">Loading…</p>) : (
@@ -144,10 +154,13 @@ export default function Recipe({ date, household }: { date: string; household: H
                 <button type="button" className="pill on" onClick={() => setCooking(true)}>Start cook mode</button>
                 <button type="button" className="pill" onClick={() => setEditing(true)}>Edit steps</button>
               </div>
-              <Segmented label="Recipe view" value={view} onChange={setView}
-                options={[{ id: 'steps', label: 'Steps' }, { id: 'ingredients', label: 'Ingredients' }] as const} />
+              {!wide && <Segmented label="Recipe view" value={view} onChange={setView}
+                options={[{ id: 'steps', label: 'Steps' }, { id: 'ingredients', label: 'Ingredients' }] as const} />}
 
-              {view === 'ingredients' ? (
+              <div className={wide ? 'recipecols' : ''}>
+              {(wide || view === 'ingredients') && (
+                <aside>
+                {wide && <h2>Ingredients</h2>}
                 <ul className="card ingredients">
                   {recipe.ingredients.map((i) => (
                     <li key={i.name + i.unit}>
@@ -157,7 +170,11 @@ export default function Recipe({ date, household }: { date: string; household: H
                   ))}
                   {recipe.ingredients.length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
                 </ul>
-              ) : (
+                </aside>
+              )}
+              {(wide || view === 'steps') && (
+                <div>
+                {wide && <h2>Steps</h2>}
                 <ol className="steps">
                   {recipe.steps.map((s, n) => (
                     <li key={n} className="card">
@@ -170,7 +187,9 @@ export default function Recipe({ date, household }: { date: string; household: H
                     </li>
                   ))}
                 </ol>
+                </div>
               )}
+              </div>
 
               <section className="card rating">
                 <h2>How was it?</h2>
