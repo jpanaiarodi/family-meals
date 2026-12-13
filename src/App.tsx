@@ -32,13 +32,14 @@ const tabFromHash = (): Tab => {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [hash, setHash] = useState(location.hash); // screens inside a tab (#nutrition) need a re-render too
   const [recipeDate, setRecipeDate] = useState<string | null>(recipeFromHash);
   const [me, setMe] = useState<SessionUser | null>(null);
   const [household, setHousehold] = useState<Household | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const onHash = () => { setTab(tabFromHash()); setRecipeDate(recipeFromHash()); scrollTo(0, 0); };
+    const onHash = () => { setTab(tabFromHash()); setRecipeDate(recipeFromHash()); setHash(location.hash); scrollTo(0, 0); };
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -68,7 +69,7 @@ export default function App() {
       </nav>
       <main className="content">
         {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} />)}
-        {tab === 'family' && (location.hash.includes('nutrition') ? <Nutrition /> : <Family household={household} onSaved={reloadHousehold} />)}
+        {tab === 'family' && (hash.includes('nutrition') ? <Nutrition /> : <Family household={household} onSaved={reloadHousehold} />)}
         {tab === 'today' && <Today household={household} meId={me.member_id} />}
         {tab === 'meals' && <Meals household={household} />}
         {tab === 'shop' && <Shopping household={household} />}
