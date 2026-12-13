@@ -7,6 +7,7 @@ import Family from './screens/Family';
 import Meals from './screens/Meals';
 import Shopping from './screens/Shopping';
 import Recipe from './screens/Recipe';
+import Pantry from './screens/Pantry';
 import Placeholder from './screens/Placeholder';
 
 const TABS = [
@@ -69,7 +70,7 @@ export default function App() {
         {tab === 'today' && <Placeholder title="Today" step="6" />}
         {tab === 'meals' && <Meals household={household} />}
         {tab === 'shop' && <Shopping household={household} />}
-        {tab === 'pantry' && <Placeholder title="Pantry" step="5" />}
+        {tab === 'pantry' && <Pantry />}
       </main>
     </div>
   );

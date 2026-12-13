@@ -135,3 +135,13 @@ export interface Recipe {
   steps: RecipeStep[];
   ratings: Rating[];
 }
+
+// ───────── Pantry ─────────
+export type PantryStatus = 'have' | 'low' | 'out';
+export interface PantryItem {
+  ingredient_id: number;
+  name: string;
+  section: string;
+  status: PantryStatus | null; // null = not tracked
+  use_soon: boolean;
+}

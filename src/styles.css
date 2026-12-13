@@ -202,3 +202,15 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
 .editor .mins input { width: 110px; }
 .editor .iconbtn { width: 44px; height: 44px; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .progressbar span { transition: none; } }
+
+/* Pantry */
+.soon { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; background: var(--green-bg); border-color: #CBE2D3; color: var(--green-ink); }
+.pantry li { min-height: 52px; }
+.status { min-width: 76px; min-height: 36px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); font-weight: 700; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+.status.have { background: var(--green-bg); border-color: var(--green-bg); color: var(--green-ink); }
+.status.low { background: #FCEFD2; border-color: #FCEFD2; color: #7A5200; }
+.status.out { background: #3E4943; border-color: #3E4943; color: #fff; }
+.status.none { color: var(--green); border-style: dashed; }
+.soonbtn { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+.soonbtn.on { background: var(--orange-bg); border-color: var(--orange-bg); color: var(--orange-ink); }
+input[type=search] { -webkit-appearance: none; appearance: none; }
