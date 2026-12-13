@@ -78,6 +78,7 @@ export interface PickContext {
   schoolLunch: string | null;   // that day's school lunch, if any
   longUsed: boolean;            // a long favorite already landed on a weeknight this week
   useSoon?: Set<number>;        // bricks that use something in the pantry marked "use soon"
+  preferred?: Map<number, Partial<Record<BrickKind, number>>>; // kept AI remixes not made yet, by meal
   settings: PlannerSettings;
   rand: () => number;
 }
@@ -95,12 +96,19 @@ export function pickDinner(meals: PlanMeal[], c: PickContext): PickedDinner | nu
 
   const score = (m: PlanMeal) =>
     Math.min(c.daysSince(m.id), 60) + (c.twice && m.good_cook_twice ? 30 : 0) + (m.favorite ? 5 : 0) + c.rand() * 25 +
-    (m.bricks.some((b) => c.useSoon?.has(b.id)) ? 40 : 0);
+    (m.bricks.some((b) => c.useSoon?.has(b.id)) ? 40 : 0) + (c.preferred?.has(m.id) ? 45 : 0);
   const ranked = pool.map((m) => ({ m, s: score(m) })).sort((a, b) => b.s - a.s).map((x) => x.m);
 
   // Take the best-scoring meal that still has a remix not made recently
   let fallback: PickedDinner | null = null;
   for (const meal of ranked) {
+    const want = c.preferred?.get(meal.id);
+    if (want) {
+      const bricks: Partial<Record<BrickKind, PlanBrick>> = {};
+      for (const k of KINDS) { const b = meal.bricks.find((x) => x.id === want[k]); if (b) bricks[k] = b; }
+      const combo = comboKey(meal.id, bricks);
+      if (bricks.protein && !c.recentCombos.has(combo)) return { meal, bricks, title: titleFor(meal, bricks), combo };
+    }
     for (let attempt = 0; attempt < 12; attempt++) {
       const bricks: Partial<Record<BrickKind, PlanBrick>> = {};
       for (const k of KINDS) {

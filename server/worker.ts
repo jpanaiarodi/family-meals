@@ -6,7 +6,14 @@ import { onRequestGet as me } from './api/me';
 import { onRequestGet as household } from './api/household';
 import { onRequestGet as plan } from './api/plan';
 import { onRequestPatch as patchMember } from './api/members/[id]';
-import { onRequestGet as meals } from './api/meals';
+import { onRequestGet as meals, onRequestPost as addMeal } from './api/meals';
+import { onRequestPatch as patchMeal, onRequestDelete as deleteMeal } from './api/meals/[id]';
+import { onRequestGet as bricks, onRequestPost as addBrick } from './api/bricks';
+import { onRequestPost as addIngredient } from './api/ingredients';
+import { onRequestPost as suggestRemix } from './api/remixes/suggest';
+import { onRequestPatch as patchRemix, onRequestDelete as deleteRemix } from './api/remixes/[id]';
+import { onRequestPost as addPersonal } from './api/personal';
+import { onRequestPatch as patchPersonal, onRequestDelete as deletePersonal } from './api/personal/[id]';
 import { onRequestPost as generatePlan } from './api/plan/generate';
 import { onRequestPost as swapDay } from './api/plan/swap';
 import { onRequestGet as prep } from './api/prep';
@@ -19,6 +26,9 @@ import { onRequestGet as nutrition } from './api/nutrition';
 import { onRequestPost as nutritionLookup } from './api/nutrition/lookup';
 import { onRequestPatch as patchNutrition } from './api/nutrition/[id]';
 import { onRequestGet as todayRoute } from './api/today';
+import { onRequestPost as addLog } from './api/log';
+import { onRequestDelete as deleteLog } from './api/log/[id]';
+import { onRequestGet as getLunch, onRequestPut as putLunch, onRequestDelete as deleteLunch } from './api/school-lunch';
 import { onRequestPatch as patchPrep } from './api/prep/[id]';
 import { onRequestGet as personal } from './api/personal';
 import { onRequestPut as putPick } from './api/personal/picks';
@@ -34,6 +44,18 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['GET', /^\/api\/plan$/, plan, []],
   ['PATCH', /^\/api\/members\/(\d+)$/, patchMember, ['id']],
   ['GET', /^\/api\/meals$/, meals, []],
+  ['POST', /^\/api\/meals$/, addMeal, []],
+  ['PATCH', /^\/api\/meals\/(\d+)$/, patchMeal, ['id']],
+  ['DELETE', /^\/api\/meals\/(\d+)$/, deleteMeal, ['id']],
+  ['GET', /^\/api\/bricks$/, bricks, []],
+  ['POST', /^\/api\/bricks$/, addBrick, []],
+  ['POST', /^\/api\/ingredients$/, addIngredient, []],
+  ['POST', /^\/api\/remixes\/suggest$/, suggestRemix, []],
+  ['PATCH', /^\/api\/remixes\/(\d+)$/, patchRemix, ['id']],
+  ['DELETE', /^\/api\/remixes\/(\d+)$/, deleteRemix, ['id']],
+  ['POST', /^\/api\/personal$/, addPersonal, []],
+  ['PATCH', /^\/api\/personal\/(\d+)$/, patchPersonal, ['id']],
+  ['DELETE', /^\/api\/personal\/(\d+)$/, deletePersonal, ['id']],
   ['POST', /^\/api\/plan\/generate$/, generatePlan, []],
   ['POST', /^\/api\/plan\/swap$/, swapDay, []],
   ['GET', /^\/api\/prep$/, prep, []],
@@ -46,6 +68,11 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['POST', /^\/api\/nutrition\/lookup$/, nutritionLookup, []],
   ['PATCH', /^\/api\/nutrition\/(\d+)$/, patchNutrition, ['id']],
   ['GET', /^\/api\/today$/, todayRoute, []],
+  ['POST', /^\/api\/log$/, addLog, []],
+  ['DELETE', /^\/api\/log\/(\d+)$/, deleteLog, ['id']],
+  ['GET', /^\/api\/school-lunch$/, getLunch, []],
+  ['PUT', /^\/api\/school-lunch$/, putLunch, []],
+  ['DELETE', /^\/api\/school-lunch$/, deleteLunch, []],
   ['PATCH', /^\/api\/prep\/(\d+)$/, patchPrep, ['id']],
   ['GET', /^\/api\/personal$/, personal, []],
   ['PUT', /^\/api\/personal\/picks$/, putPick, []],

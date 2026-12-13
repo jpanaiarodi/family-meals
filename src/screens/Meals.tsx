@@ -1,7 +1,45 @@
 import { useEffect, useState } from 'react';
-import type { BrickKind, CoreMeal, Household, PersonalMeal, Slot } from '../../shared/types';
-import { api } from '../api';
+import type { BrickFull, BrickKind, CoreMeal, Household, PantryItem, PersonalMeal, Slot } from '../../shared/types';
+import { api, ApiError } from '../api';
 import { Segmented } from '../components/Segmented';
+import { DinnerForm, PersonalForm } from '../components/Editors';
+import type { EditableStep } from '../../shared/types';
+
+type Idea = { id: number; title: string; why: string; steps: EditableStep[] };
+
+/** Ask Claude for a fresh remix of one dinner, then keep it or toss it. */
+function SuggestRemix({ meal, onChanged }: { meal: CoreMeal; onChanged: () => void }) {
+  const [idea, setIdea] = useState<Idea | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const ask = async () => {
+    setBusy(true); setMsg('');
+    try { setIdea(await api.suggestRemix(meal.id)); onChanged(); }
+    catch (e) { setMsg(e instanceof ApiError ? e.message : 'Could not get an idea'); }
+    setBusy(false);
+  };
+  const keep = async () => { if (!idea) return; await api.keepRemix(idea.id); setMsg(`Kept: the next plan tries "${idea.title}" first.`); setIdea(null); onChanged(); };
+  const toss = async () => { if (!idea) return; await api.tossRemix(idea.id); setIdea(null); onChanged(); };
+  return (
+    <div className="ai">
+      {!idea && <button type="button" className="pill" onClick={ask} disabled={busy}>{busy ? 'Thinking…' : '✨ Suggest a remix'}</button>}
+      {idea && (
+        <div className="card ideacard">
+          <strong>{idea.title}</strong>
+          {idea.why && <span className="small">{idea.why}</span>}
+          <ol className="plain">{idea.steps.map((s, i) => <li key={i}><strong>{s.title}.</strong> {s.text}{s.timer_min ? ` (${s.timer_min} min)` : ''}</li>)}</ol>
+          <span className="small">Nutrition comes from the swaps' USDA data, not the AI.</span>
+          <div className="row actions">
+            <button type="button" className="pill on" onClick={keep}>Keep it</button>
+            <button type="button" className="pill" onClick={toss}>Toss it</button>
+            <button type="button" className="pill" onClick={async () => { await toss(); ask(); }}>Another idea</button>
+          </div>
+        </div>
+      )}
+      {msg && <p className="small" role="status">{msg}</p>}
+    </div>
+  );
+}
 import { fmtDate, openingWeek } from '../week';
 
 const KINDS: { kind: BrickKind; label: string }[] = [
@@ -9,17 +47,42 @@ const KINDS: { kind: BrickKind; label: string }[] = [
   { kind: 'flavor', label: 'Flavor' }, { kind: 'carb', label: 'Carb' },
 ];
 
+/** Shared data the editors need: every swap and every food. */
+function useEditorData() {
+  const [bricks, setBricks] = useState<BrickFull[]>([]);
+  const [foods, setFoods] = useState<PantryItem[]>([]);
+  const loadBricks = () => api.bricks().then(setBricks).catch(() => {});
+  useEffect(() => { loadBricks(); api.pantry().then(setFoods).catch(() => {}); }, []);
+  const addFood = (f: PantryItem) => setFoods((fs) => [...fs, f]);
+  return { bricks, foods, loadBricks, addFood };
+}
+
 function Dinners() {
   const [meals, setMeals] = useState<CoreMeal[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => { api.meals().then(setMeals).catch(() => setError('Could not load meals')); }, []);
+  const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
+  const ed = useEditorData();
+  const load = () => api.meals().then(setMeals).catch(() => setError('Could not load meals'));
+  useEffect(() => { load(); }, []);
+  const remove = async (id: number) => {
+    try { await api.removeDinner(id); setRemoving(null); load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not remove'); }
+  };
+  const form = (meal?: CoreMeal) => (
+    <DinnerForm meal={meal} bricks={ed.bricks} foods={ed.foods} onFoodAdded={ed.addFood} onBricksChanged={ed.loadBricks}
+      onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); ed.loadBricks(); }} />
+  );
   if (error) return <p className="error">{error}</p>;
   if (!meals) return <p className="muted">Loading…</p>;
   return (
     <>
-      <p className="small">Same meals, new remixes. Swap any brick to make it new.</p>
+      <div className="row actions">
+        <p className="small grow">Same meals, new remixes. Swap any brick to make it new.</p>
+        {editing !== 'new' && <button type="button" className="pill on" onClick={() => setEditing('new')}>+ New dinner</button>}
+      </div>
+      {editing === 'new' && form()}
       <div className="list">
-        {meals.map((m) => (
+        {meals.map((m) => editing === m.id ? <div key={m.id}>{form(m)}</div> : (
           <details key={m.id} className="card meal">
             <summary>
               <span className="num">{m.slot_no}</span>
@@ -43,13 +106,22 @@ function Dinners() {
               {m.remixes.length > 0 && (
                 <>
                   <div className="label">Remixes you've made</div>
-                  <ul className="plain">{m.remixes.map((r) => <li key={r.id}>{r.title}{r.last_made ? ` · ${fmtDate(r.last_made, { month: 'short', day: 'numeric' })}` : ''}</li>)}</ul>
+                  <ul className="plain">{m.remixes.filter((r) => r.status !== 'draft').map((r) => <li key={r.id}>{r.title}{r.source === 'ai' ? ' ✨' : ''}{r.last_made ? ` · ${fmtDate(r.last_made, { month: 'short', day: 'numeric' })}` : r.source === 'ai' ? ' · up next' : ''}</li>)}</ul>
                 </>
               )}
+              <SuggestRemix meal={m} onChanged={load} />
+              <div className="row actions">
+                <button type="button" className="pill" onClick={() => setEditing(m.id)}>Edit</button>
+                {removing === m.id ? (
+                  <span className="confirm">Take it out of the rotation?
+                    <button type="button" className="pill on" onClick={() => remove(m.id)}>Yes, remove</button>
+                    <button type="button" className="pill" onClick={() => setRemoving(null)}>Keep it</button>
+                  </span>
+                ) : <button type="button" className="pill" onClick={() => setRemoving(m.id)}>Remove</button>}
+              </div>
             </div>
           </details>
         ))}
-        <div className="card dashed muted">Slot 10 is open: add a new favorite when you find one.</div>
       </div>
     </>
   );
@@ -65,16 +137,25 @@ function MyMeals({ household }: { household: Household }) {
   const [who, setWho] = useState(String(household.members[0]?.id ?? ''));
   const [meals, setMeals] = useState<PersonalMeal[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => { api.personal(week).then((p) => setMeals(p.meals)).catch(() => setError('Could not load meals')); }, [week]);
+  const [editing, setEditing] = useState<{ id?: number; slot: Slot } | null>(null);
+  const ed = useEditorData();
+  const load = () => api.personal(week).then((p) => setMeals(p.meals)).catch(() => setError('Could not load meals'));
+  useEffect(() => { load(); }, [week]);
+  useEffect(() => { setEditing(null); }, [who]);
 
   const toggle = async (m: PersonalMeal) => {
     setMeals((ms) => ms?.map((x) => (x.id === m.id ? { ...x, picked: !m.picked } : x)) ?? null);
     try { await api.pick(m.id, week, !m.picked); }
     catch { setMeals((ms) => ms?.map((x) => (x.id === m.id ? { ...x, picked: m.picked } : x)) ?? null); setError('Could not save that change'); }
   };
+  const archive = async (m: PersonalMeal) => { try { await api.removePersonal(m.id); setEditing(null); load(); } catch { setError('Could not remove'); } };
 
   const member = household.members.find((m) => String(m.id) === who);
   const mine = meals?.filter((m) => String(m.member_id) === who) ?? [];
+  const form = (slot: Slot, meal?: PersonalMeal) => member && (
+    <PersonalForm meal={meal} member={member} slot={slot} foods={ed.foods} onFoodAdded={ed.addFood}
+      onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+  );
   return (
     <>
       <Segmented label="Family member" value={who} onChange={setWho}
@@ -91,33 +172,38 @@ function MyMeals({ household }: { household: Household }) {
             const inSlot = mine.filter((m) => m.slot === slot);
             const usual = inSlot.find((m) => m.usual);
             const ideas = inSlot.filter((m) => !m.usual);
-            if (!inSlot.length) return null;
+            const editRow = (m: PersonalMeal) => editing?.id === m.id;
             return (
               <section key={slot} className="card slot">
                 <header><h2>{label}</h2>{usual && <span className="small">{DAYS[usual.days]}</span>}</header>
-                {usual && (
+                {usual && (editRow(usual) ? form(slot, usual) : (
                   <div className="usual">
                     <div className="grow"><strong>{usual.name}</strong>{usual.note && <span className="small">{usual.note}</span>}</div>
                     <span className="chip green small">Usual</span>
+                    <button type="button" className="pill" onClick={() => setEditing({ id: usual.id, slot })}>Edit</button>
                   </div>
-                )}
+                ))}
                 {ideas.length > 0 && <div className="label">Try this week</div>}
-                {ideas.map((m) => (
+                {ideas.map((m) => editRow(m) ? <div key={m.id}>{form(slot, m)}<button type="button" className="pill danger" onClick={() => archive(m)}>Remove this meal</button></div> : (
                   <div key={m.id} className="idea">
                     <div className="grow">
                       <strong>{m.name}</strong>
                       <span className="chips tight">{m.tags.map((t) => <span key={t} className="chip small">{t}</span>)}</span>
                     </div>
+                    <button type="button" className="pill" onClick={() => setEditing({ id: m.id, slot })} aria-label={`Edit ${m.name}`}>Edit</button>
                     <button type="button" className={`pill ${m.picked ? 'on' : ''}`} aria-pressed={m.picked} onClick={() => toggle(m)}>
                       {m.picked ? 'Added ✓' : '+ Add'}
                     </button>
                   </div>
                 ))}
-                {!inSlot.some((m) => m.shop) && <p className="small">Ideas only: nothing goes on the shopping list.</p>}
+                {editing && !editing.id && editing.slot === slot ? form(slot) : (
+                  <button type="button" className="addextra" onClick={() => setEditing({ slot })}>+ New {label.toLowerCase()} for {member?.name}</button>
+                )}
+                {inSlot.length > 0 && !inSlot.some((m) => m.shop) && <p className="small">Ideas only: nothing goes on the shopping list.</p>}
               </section>
             );
           })}
-          <p className="small">Each idea you add covers two days and goes on the shopping list for the week of {fmtDate(week, { month: 'short', day: 'numeric' })}. Rebuild the list on the Shop tab to see it.</p>
+          <p className="small">Each idea you add covers two days and goes on the shopping list for the week of {fmtDate(week, { month: 'short', day: 'numeric' })}.</p>
         </div>
       )}
     </>

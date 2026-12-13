@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { Household, Macros, TodayData } from '../../shared/types';
+import type { Household, Macros, MealSlot, NutritionRow, PersonalMeal, TodayData } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../icons';
 import { Segmented } from '../components/Segmented';
+import { LogPicker, type Picked } from '../components/LogPicker';
 import { fmtDate, localToday, shiftWeek } from '../week';
 
 const SLOT = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' } as const;
@@ -26,7 +27,23 @@ export default function Today({ household, meId }: { household: Household; meId:
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => { setData(null); api.today(date).then(setData).catch(() => setError('Could not load today')); }, [date]);
+  const [meals, setMeals] = useState<PersonalMeal[]>([]);
+  const [foods, setFoods] = useState<NutritionRow[]>([]);
+  const [open, setOpen] = useState<string | null>(null); // which meal's Change panel is open, or 'extra'
+  const load = () => api.today(date).then(setData).catch(() => setError('Could not load today'));
+  useEffect(() => { setData(null); setOpen(null); load(); }, [date]);
+  useEffect(() => {
+    api.personal(date).then((p) => setMeals(p.meals)).catch(() => {});
+    api.nutrition().then(setFoods).catch(() => {});
+  }, []);
+
+  const logIt = async (action: 'swap' | 'skip' | 'extra', p: Picked | { slot: MealSlot }) => {
+    setOpen(null);
+    try { await api.log({ member_id: Number(who), date, action, ...p }); load(); }
+    catch { setError('Could not save that'); }
+  };
+  const undo = async (id: number) => { try { await api.undoLog(id); load(); } catch { setError('Could not undo'); } };
+  const theirMeals = meals.filter((m) => String(m.member_id) === who);
 
   const person = data?.people.find((p) => String(p.member_id) === who);
   const member = household.members.find((m) => String(m.id) === who);
@@ -59,16 +76,38 @@ export default function Today({ household, meId }: { household: Household; meId:
           )}
           <div className="list">
             {person.meals.map((m, i) => (
-              <div key={i} className="card meal-today">
+              <div key={i} className={`card meal-today ${m.kind}`}>
                 <div className="slotname">{SLOT[m.slot]}</div>
                 <div className="grow">
                   <strong>{m.name}</strong>
                   {m.note && <span className="small">{m.note}</span>}
                   {m.counted && person.track_numbers && !(m.missing.length && !m.macros.kcal && !m.macros.protein) && <span className="small macros">{line(m.macros, person.show_calories)}</span>}
                   {m.missing.length > 0 && person.track_numbers && <span className="small">Not counted yet: {m.missing.join(', ')}</span>}
+                  {open === `m${i}` && (
+                    <div className="changepanel">
+                      <button type="button" className="pill" onClick={() => logIt('skip', { slot: m.slot })}>Skipped it</button>
+                      <p className="small">Or had something else:</p>
+                      <LogPicker meals={theirMeals} ingredients={foods} slot={m.slot} chooseSlot={false} submitLabel="Swap it in"
+                        onSubmit={(p) => logIt('swap', p)} onCancel={() => setOpen(null)} />
+                    </div>
+                  )}
                 </div>
+                {m.log_id ? (
+                  <button type="button" className="pill" onClick={() => undo(m.log_id!)} aria-label={`Undo: ${m.name}`}>Undo</button>
+                ) : open !== `m${i}` && (
+                  <button type="button" className="pill" onClick={() => setOpen(`m${i}`)} aria-label={`Change ${SLOT[m.slot].toLowerCase()}`}>Change</button>
+                )}
               </div>
             ))}
+            {open === 'extra' ? (
+              <div className="card">
+                <h2>Add an extra</h2>
+                <LogPicker meals={theirMeals} ingredients={foods} slot="snack" chooseSlot submitLabel="Add it"
+                  onSubmit={(p) => logIt('extra', p)} onCancel={() => setOpen(null)} />
+              </div>
+            ) : (
+              <button type="button" className="addextra" onClick={() => setOpen('extra')}>+ Add an extra</button>
+            )}
             {person.meals.length === 0 && <div className="card dashed muted">Nothing planned for this day yet.</div>}
           </div>
         </>

@@ -7,6 +7,8 @@ export interface Env {
   ACCESS_AUD: string;
   DEV_EMAIL?: string; // .dev.vars only
   USDA_API_KEY?: string; // secret: npx wrangler secret put USDA_API_KEY
+  ANTHROPIC_API_KEY?: string; // secret: npx wrangler secret put ANTHROPIC_API_KEY
+  AI_MODEL?: string; // optional override
 }
 
 export type Data = { user: SessionUser };

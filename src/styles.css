@@ -231,3 +231,44 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .nrow input { height: 40px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 10px; font-size: 16px; background: #FAF9F6; }
 .nrow label.small { display: flex; flex-direction: column; gap: 4px; }
 .nrow .fdc { width: 110px; }
+
+/* School lunch */
+.menu-box { width: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); font: 400 16px/1.5 Inter, sans-serif; color: var(--ink); }
+.menu-list li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid #EFECE4; }
+.menu-list .when { width: 96px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.menu-list input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 10px; font-size: 16px; background: #FAF9F6; }
+.sectionhead { font-size: 16px; margin: 18px 0 8px; }
+.linkpill { display: inline-flex; align-items: center; margin-top: 10px; text-decoration: none; }
+
+/* Logging on Today */
+.meal-today { align-items: flex-start; }
+.meal-today.skip strong { color: #8A918C; text-decoration: line-through; }
+.meal-today.swap, .meal-today.extra { border-color: #CBE2D3; }
+.changepanel { margin-top: 10px; }
+.picker { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.field input, .field select { height: 44px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 10px; background: #FAF9F6; font: 400 16px Inter, sans-serif; color: var(--ink); }
+.small-field { flex: 1; }
+.pickchip { border: 1px solid var(--line-2); cursor: pointer; min-height: 36px; }
+.addextra { min-height: 48px; border: 1px dashed #A9A294; border-radius: 12px; background: transparent; color: var(--body); font: 600 14px Inter, sans-serif; cursor: pointer; }
+
+/* Editors */
+.form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.form h2 { font-size: 17px; }
+.subform { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; border: 1px solid var(--line); }
+.subform legend { font-weight: 700; font-size: 13px; padding: 0 4px; }
+.field textarea { padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; background: #FAF9F6; font: 400 16px Inter, sans-serif; color: var(--ink); }
+.mins input { width: 110px; }
+.chip.chosen { background: var(--green); color: #fff; border-color: var(--green); }
+.addchip { background: transparent; border-style: dashed; color: var(--green); }
+.ingrows { display: flex; flex-direction: column; gap: 6px; }
+.ingrow { min-height: 48px; border-bottom: 1px solid #EFECE4; flex-wrap: nowrap; }
+.ingrow input { width: 72px; height: 40px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 10px; font-size: 16px; background: #FAF9F6; }
+.ingrow select, .newfood select { height: 40px; border: 1px solid var(--line-2); border-radius: 10px; font-size: 15px; background: #FAF9F6; padding: 0 6px; }
+.pill.danger { margin-top: 8px; border-color: #A3261B; color: #A3261B; }
+.slot .addextra { width: 100%; margin-top: 8px; }
+
+/* AI remixes */
+.ai { margin-top: 10px; }
+.ideacard { display: flex; flex-direction: column; gap: 6px; background: #F6F4EE; }
+.ideacard ol { font-size: 14px; line-height: 1.5; }

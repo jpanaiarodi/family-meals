@@ -1,4 +1,4 @@
-import type { CoreMeal, EditableStep, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
+import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -21,12 +21,30 @@ const httpApi = {
   patchMember: (id: number, patch: MemberPatch) =>
     call<{ ok: true }>(`/members/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   meals: () => call<CoreMeal[]>('/meals'),
+  addDinner: (d: DinnerInput) => call<{ id: number }>('/meals', { method: 'POST', body: JSON.stringify(d) }),
+  editDinner: (id: number, d: DinnerInput) => call<{ ok: true }>(`/meals/${id}`, { method: 'PATCH', body: JSON.stringify(d) }),
+  removeDinner: (id: number) => call<{ ok: true }>(`/meals/${id}`, { method: 'DELETE' }),
+  bricks: () => call<BrickFull[]>('/bricks'),
+  suggestRemix: (coreMealId: number) => call<{ id: number; title: string; why: string; steps: EditableStep[] }>('/remixes/suggest', { method: 'POST', body: JSON.stringify({ core_meal_id: coreMealId }) }),
+  keepRemix: (id: number) => call<{ ok: true }>(`/remixes/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved' }) }),
+  tossRemix: (id: number) => call<{ ok: true }>(`/remixes/${id}`, { method: 'DELETE' }),
+  addBrick: (b: BrickInput) => call<{ id: number }>('/bricks', { method: 'POST', body: JSON.stringify(b) }),
+  addIngredient: (name: string, section: string) => call<{ id: number; name: string }>('/ingredients', { method: 'POST', body: JSON.stringify({ name, section }) }),
+  addPersonal: (p: PersonalInput) => call<{ id: number }>('/personal', { method: 'POST', body: JSON.stringify(p) }),
+  editPersonal: (id: number, p: PersonalInput) => call<{ ok: true }>(`/personal/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
+  removePersonal: (id: number) => call<{ ok: true }>(`/personal/${id}`, { method: 'DELETE' }),
   generatePlan: (week: string) => call<{ ok: true }>('/plan/generate', { method: 'POST', body: JSON.stringify({ week }) }),
   swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),
   pantry: () => call<PantryItem[]>('/pantry'),
   today: (date: string) => call<TodayData>(`/today?date=${date}`),
+  log: (entry: LogEntry) => call<{ ok: true }>('/log', { method: 'POST', body: JSON.stringify(entry) }),
+  undoLog: (id: number) => call<{ ok: true }>(`/log/${id}`, { method: 'DELETE' }),
+  schoolLunch: (memberId: number) => call<{ date: string; item: string }[]>(`/school-lunch?member_id=${memberId}`),
+  saveSchoolLunch: (memberId: number, entries: { date: string; item: string }[]) =>
+    call<{ ok: true; saved: number }>('/school-lunch', { method: 'PUT', body: JSON.stringify({ member_id: memberId, entries }) }),
+  deleteSchoolLunch: (memberId: number, date: string) => call<{ ok: true }>(`/school-lunch?member_id=${memberId}&date=${date}`, { method: 'DELETE' }),
   nutrition: () => call<NutritionRow[]>('/nutrition'),
   lookupNutrition: () => call<{ done: { name: string; matched: string | null }[]; remaining: number; errors?: string[] }>('/nutrition/lookup', { method: 'POST' }),
   patchNutrition: (id: number, body: { fdc_id?: number; unit_grams?: Record<string, number | null>; status?: 'checked' | 'missing' }) =>

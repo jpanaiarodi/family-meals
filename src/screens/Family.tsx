@@ -86,6 +86,7 @@ function MemberCard({ m, onSaved }: { m: Member; onSaved: () => void }) {
         </>
       )}
       {m.fallbacks.length > 0 && <p className="small">Fallbacks: {m.fallbacks.join(' → ')}</p>}
+      {m.kind === 'child' && <a href="#school-lunch" className="pill linkpill">School lunch menu ›</a>}
     </article>
   );
 }
