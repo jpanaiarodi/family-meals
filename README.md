@@ -78,8 +78,7 @@ Data changes now ship as migrations too, so there are no separate seed commands.
 6. ✅ **Today + macros:** each person's day from the plan, protein/fiber/calories from USDA vs targets; Family → Nutrition data to review matches
 6½. ✅ **Recipes + cook mode:** a recipe for every planned dinner built from its swaps, per-person callouts, timers, full-screen cook mode, your own versions, after-dinner ratings
 7. ✅ **AI remixes:** ✨ Suggest a remix on any dinner (Claude picks from that dinner's own swaps and writes the steps; keep or toss; kept ones are planned first). Needs `npx wrangler secret put ANTHROPIC_API_KEY`.
-7½. ✅ **The rest:** school lunch menu (paste the month), log swaps/skips/extras on Today, cook-twice batches cover leftover lunches, add/edit dinners, swaps and personal meals
-8. **(old) AI remixes:** draft → cook → 👍 → joins the rotation
+8. ✅ **The rest:** school lunch menu (paste the month), log swaps/skips/extras on Today, cook-twice batches cover leftover lunches, add/edit dinners, swaps and personal meals
 8. **Desktop layout:** 7-column week, side panel for shopping/pantry
 
 ## Not yet filled in
