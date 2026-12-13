@@ -10,6 +10,7 @@ import Recipe from './screens/Recipe';
 import Pantry from './screens/Pantry';
 import Today from './screens/Today';
 import Nutrition from './screens/Nutrition';
+import SchoolLunch from './screens/SchoolLunch';
 
 const TABS = [
   { id: 'plan', label: 'Plan' },
@@ -25,7 +26,7 @@ type Tab = (typeof TABS)[number]['id'];
 const recipeFromHash = () => location.hash.match(/^#\/?recipe-(\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
 const tabFromHash = (): Tab => {
   if (recipeFromHash()) return 'plan';
-  if (/^#\/?nutrition$/.test(location.hash)) return 'family';
+  if (/^#\/?(nutrition|school-lunch)$/.test(location.hash)) return 'family';
   const h = location.hash.replace(/^#\/?/, '');
   return (TABS.find((t) => t.id === h)?.id ?? 'plan') as Tab;
 };
@@ -69,7 +70,7 @@ export default function App() {
       </nav>
       <main className="content">
         {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} />)}
-        {tab === 'family' && (hash.includes('nutrition') ? <Nutrition /> : <Family household={household} onSaved={reloadHousehold} />)}
+        {tab === 'family' && (hash.includes('nutrition') ? <Nutrition /> : hash.includes('school-lunch') ? <SchoolLunch household={household} /> : <Family household={household} onSaved={reloadHousehold} />)}
         {tab === 'today' && <Today household={household} meId={me.member_id} />}
         {tab === 'meals' && <Meals household={household} />}
         {tab === 'shop' && <Shopping household={household} />}

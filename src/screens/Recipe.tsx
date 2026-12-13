@@ -131,10 +131,11 @@ export default function Recipe({ date, household }: { date: string; household: H
           <h1>{recipe.title}</h1>
           <div className="chips">
             {recipe.minutes != null && <span className="chip">{recipe.minutes} min</span>}
-            {recipe.cook_twice && <span className="chip green">Cook 2× · amounts doubled</span>}
+            {recipe.cook_twice && <span className="chip green">Big batch</span>}
             {recipe.custom && <span className="chip peach">Your version</span>}
           </div>
 
+          {recipe.batch_note && <p className="small">{recipe.batch_note}. Amounts are scaled to match.</p>}
           {editing ? (
             <Editor recipe={recipe} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />
           ) : (

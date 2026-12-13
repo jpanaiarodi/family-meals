@@ -3,6 +3,7 @@
 // each person at the moment they matter.
 import type { Env } from './env';
 import type { BrickKind, Callout, EditableStep, Rating, Recipe, RecipeStep } from '../shared/types';
+import { lunchFactors } from './leftovers';
 
 const KINDS: BrickKind[] = ['protein', 'veg', 'flavor', 'carb'];
 // Words in a step that mean an avoided food is involved, beyond ingredient tags
@@ -53,7 +54,8 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   const swapText = (a: { tag: string; swap_note: string | null }) => (a.swap_note ? `${a.swap_note} instead of ${a.tag}` : `skip the ${a.tag}`);
 
   // Ingredients, doubled on cook-twice nights, with a note for anyone who avoids one
-  const mult = day.cook_twice ? 2 : 1;
+  const lunch = day.cook_twice ? (await lunchFactors(env, hid, date)).get(date) : undefined;
+  const mult = day.cook_twice ? 2 + (lunch?.factor ?? 0) : 1;
   const ingredients = ingRows.map((r) => {
     const tags: string[] = JSON.parse(r.tags || '[]');
     const notes = avoid.filter((a) => tags.includes(a.tag)).map((a) => `${people.find((p) => p.id === a.member_id)?.name}: ${swapText(a)}`);
@@ -117,6 +119,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   return {
     date, remix_id: day.remix_id, title: day.title ?? day.core_meal, core_meal: day.core_meal, minutes: day.minutes,
     cook_twice: !!day.cook_twice, custom, ingredients, steps,
+    batch_note: day.cook_twice ? `Makes enough for tonight, a leftover night${lunch ? ` and ${lunch.lunches} lunch${lunch.lunches > 1 ? 'es' : ''} (${lunch.who.join(', ')})` : ''}` : null,
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])
       .map((r) => ({ member_id: r.member_id, thumbs: (r.thumbs as Rating['thumbs']) ?? null, ate_it: !!r.ate_it })),
   };

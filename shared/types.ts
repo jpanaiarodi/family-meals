@@ -83,7 +83,7 @@ export interface CoreMeal {
   favorite: boolean;
   good_cook_twice: boolean;
   bricks: Brick[];
-  remixes: { id: number; title: string | null; last_made: string | null }[];
+  remixes: { id: number; title: string | null; last_made: string | null; status: 'draft' | 'approved' | 'retired'; source: 'mine' | 'import' | 'ai' }[];
 }
 
 export type Slot = 'breakfast' | 'lunch' | 'snack';
@@ -98,6 +98,7 @@ export interface PersonalMeal {
   tags: string[];
   shop: boolean;
   picked: boolean; // added for this week
+  ingredients: IngredientLine[];
 }
 export interface PersonalWeek { week_of: string; meals: PersonalMeal[] }
 
@@ -131,6 +132,7 @@ export interface Recipe {
   minutes: number | null;
   cook_twice: boolean;
   custom: boolean;          // your own version of the steps
+  batch_note: string | null; // what a cook-twice batch covers
   ingredients: { name: string; qty: number; unit: string; note: string | null }[];
   steps: RecipeStep[];
   ratings: Rating[];
@@ -160,7 +162,16 @@ export interface NutritionRow {
   units_missing: string[];     // used units with no gram weight yet
 }
 export interface Macros { kcal: number; protein: number; fiber: number }
-export interface TodayMeal { slot: 'breakfast' | 'lunch' | 'snack' | 'dinner'; name: string; note: string | null; counted: boolean; macros: Macros; missing: string[] }
+export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+export interface TodayMeal {
+  slot: MealSlot; name: string; note: string | null; counted: boolean; macros: Macros; missing: string[];
+  kind: 'planned' | 'swap' | 'skip' | 'extra';
+  log_id: number | null;   // set when this came from something you logged (so it can be undone)
+}
+export interface LogEntry {
+  member_id: number; date: string; slot: MealSlot; action: 'swap' | 'skip' | 'extra';
+  personal_meal_id?: number; ingredient_id?: number; qty?: number; unit?: string; note?: string;
+}
 export interface TodayPerson {
   member_id: number;
   track_numbers: boolean;
@@ -170,3 +181,15 @@ export interface TodayPerson {
   totals: Macros;
 }
 export interface TodayData { date: string; people: TodayPerson[]; missing_data: number }
+
+// ───────── Editing meals ─────────
+export interface IngredientLine { ingredient_id: number; qty: number; unit: string; name?: string }
+export interface BrickFull extends Brick { ingredients: IngredientLine[]; step: EditableStep | null }
+export interface DinnerInput { name: string; minutes: number | null; favorite: boolean; good_cook_twice: boolean; brick_ids: number[] }
+export interface BrickInput { kind: BrickKind; name: string; ingredients: IngredientLine[]; step: EditableStep }
+export interface PersonalInput {
+  member_id: number; slot: Slot; name: string; note: string | null; days: 'daily' | 'weekdays' | 'weekends';
+  usual: boolean; shop: boolean; tags: string[]; ingredients: IngredientLine[];
+}
+export const UNITS = ['each', 'cup', 'tbsp', 'tsp', 'oz', 'lb', 'g', 'slice', 'can', 'bag', 'box', 'jar', 'pack', 'head', 'bunch', 'pint'] as const;
+export const SECTIONS = ['Produce', 'Protein', 'Dairy & eggs', 'Pantry', 'Frozen', 'Other'] as const;

@@ -3,6 +3,7 @@
 import type { Env } from './env';
 import type { ShoppingItem, ShoppingList } from '../shared/types';
 import { daysIn, weekDates } from './week';
+import { lunchFactors } from './leftovers';
 
 const WHOLE_UNITS = new Set(['each', 'can', 'box', 'bag', 'tub', 'head', 'loaf', 'pack', 'jar', 'pint', 'block']);
 
@@ -24,7 +25,7 @@ export async function buildList(env: Env, household_id: number, week: string | n
     db.prepare('SELECT a.member_id, a.tag FROM member_avoids a JOIN members m ON m.id = a.member_id WHERE m.household_id = ?').bind(household_id),
     db.prepare('SELECT id, tags FROM ingredients'),
     db.prepare(
-      `SELECT p.cook_twice, r.title, bi.ingredient_id, bi.qty, bi.unit
+      `SELECT p.date, p.cook_twice, r.title, bi.ingredient_id, bi.qty, bi.unit
          FROM plan_days p JOIN remixes r ON r.id = p.remix_id
          JOIN brick_ingredients bi ON bi.brick_id IN (r.protein_id, r.veg_id, r.flavor_id, r.carb_id)
         WHERE p.household_id = ? AND p.kind = 'cook' AND p.date BETWEEN ? AND ?`,
@@ -33,7 +34,7 @@ export async function buildList(env: Env, household_id: number, week: string | n
       `SELECT pm.id, pm.member_id, pm.slot, pm.name, pm.usual, pm.days, pmi.ingredient_id, pmi.qty, pmi.unit
          FROM personal_meals pm JOIN members m ON m.id = pm.member_id
          JOIN personal_meal_ingredients pmi ON pmi.personal_meal_id = pm.id
-        WHERE m.household_id = ? AND pm.shop = 1`,
+        WHERE m.household_id = ? AND pm.shop = 1 AND pm.archived = 0`,
     ).bind(household_id),
     db.prepare(
       `SELECT pp.personal_meal_id, pm.member_id, pm.slot FROM personal_picks pp
@@ -62,11 +63,14 @@ export async function buildList(env: Env, household_id: number, week: string | n
     needs.set(key, n);
   };
 
-  // Dinners: everyone eats, except people who avoid one of the ingredient's tags
-  for (const d of dinners.results as { cook_twice: number; title: string; ingredient_id: number; qty: number; unit: string }[]) {
+  // Dinners: everyone eats, except people who avoid one of the ingredient's tags.
+  // Cook-twice nights also cover a leftover night and any leftover lunches.
+  const lunches = await lunchFactors(env, household_id, week_of);
+  for (const d of dinners.results as { date: string; cook_twice: number; title: string; ingredient_id: number; qty: number; unit: string }[]) {
     const t = tags.get(d.ingredient_id) ?? [];
     const eaters = memberIds.filter((m) => !t.some((tag) => avoid.get(m)?.has(tag)));
-    add(d.ingredient_id, d.unit, d.qty * (d.cook_twice ? 2 : 1), eaters.length ? eaters : memberIds, d.title);
+    const mult = d.cook_twice ? 2 + (lunches.get(d.date)?.factor ?? 0) : 1;
+    add(d.ingredient_id, d.unit, d.qty * mult, eaters.length ? eaters : memberIds, d.title);
   }
 
   // Personal meals: each pick covers 2 days of its slot; the usual covers the rest

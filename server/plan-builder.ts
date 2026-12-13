@@ -15,9 +15,9 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 
 async function load(env: Env, hid: number, dates: string[]) {
   const db = env.DB;
-  const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, retired, soon, personal] = await db.batch([
+  const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, retired, kept, soon, personal] = await db.batch([
     db.prepare('SELECT cook_nights, cook_twice, weeknight_max_min, no_repeat_weeks FROM households WHERE id = ?').bind(hid),
-    db.prepare('SELECT id, name, minutes, favorite, good_cook_twice FROM core_meals WHERE household_id = ?').bind(hid),
+    db.prepare('SELECT id, name, minutes, favorite, good_cook_twice FROM core_meals WHERE household_id = ? AND active = 1').bind(hid),
     db.prepare(`SELECT cmb.core_meal_id, b.id, b.kind, b.name FROM core_meal_bricks cmb JOIN bricks b ON b.id = cmb.brick_id
                 JOIN core_meals c ON c.id = cmb.core_meal_id WHERE c.household_id = ?`).bind(hid),
     db.prepare(`SELECT p.date, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM plan_days p
@@ -32,10 +32,13 @@ async function load(env: Env, hid: number, dates: string[]) {
                 WHERE m.household_id = ? AND l.date BETWEEN ? AND ?`).bind(hid, dates[0], dates[6]),
     db.prepare(`SELECT r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id
                 WHERE c.household_id = ? AND r.status = 'retired'`).bind(hid),
+    db.prepare(`SELECT r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id
+                WHERE c.household_id = ? AND r.source = 'ai' AND r.status = 'approved' AND r.last_made IS NULL
+                  AND r.id NOT IN (SELECT remix_id FROM plan_days WHERE remix_id IS NOT NULL)`).bind(hid),
     db.prepare(`SELECT DISTINCT bi.brick_id FROM brick_ingredients bi JOIN pantry p ON p.ingredient_id = bi.ingredient_id
                 WHERE p.household_id = ? AND p.use_soon = 1`).bind(hid),
     db.prepare(`SELECT pm.name, pm.tags, pm.note FROM personal_meals pm JOIN members m ON m.id = pm.member_id
-                WHERE m.household_id = ? AND (pm.usual = 1 OR pm.id IN (SELECT personal_meal_id FROM personal_picks WHERE week_of = ?))`).bind(hid, dates[0]),
+                WHERE m.household_id = ? AND pm.archived = 0 AND (pm.usual = 1 OR pm.id IN (SELECT personal_meal_id FROM personal_picks WHERE week_of = ?))`).bind(hid, dates[0]),
   ]);
 
   const settings = hh.results[0] as { cook_nights: number; cook_twice: number; weeknight_max_min: number; no_repeat_weeks: number };
@@ -69,14 +72,18 @@ async function load(env: Env, hid: number, dates: string[]) {
   const lunches = new Map((lunch.results as { date: string; item: string }[]).map((l) => [l.date, l.item]));
   const personalMeals = (personal.results as { name: string; tags: string; note: string | null }[]).map((p) => ({ ...p, tags: JSON.parse(p.tags || '[]') as string[] }));
   const useSoon = new Set((soon.results as { brick_id: number }[]).map((r) => r.brick_id));
-  return { settings, planMeals, last, recentCombos, people, brickTags, lunches, personalMeals, useSoon };
+  const preferred = new Map<number, Partial<Record<BrickKind, number>>>();
+  for (const r of kept.results as { core_meal_id: number; protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null }[]) {
+    if (!preferred.has(r.core_meal_id)) preferred.set(r.core_meal_id, { protein: r.protein_id ?? undefined, veg: r.veg_id ?? undefined, flavor: r.flavor_id ?? undefined, carb: r.carb_id ?? undefined });
+  }
+  return { settings, planMeals, last, recentCombos, people, brickTags, lunches, personalMeals, useSoon, preferred };
 }
 
 /** Find the remix with exactly these bricks, or save a new one. */
 async function remixId(env: Env, d: PickedDinner): Promise<number> {
   const ids = KINDS.map((k) => d.bricks[k]?.id ?? null);
   const found = await env.DB.prepare(
-    `SELECT id FROM remixes WHERE core_meal_id = ? AND protein_id IS ? AND veg_id IS ? AND flavor_id IS ? AND carb_id IS ? LIMIT 1`,
+    `SELECT id FROM remixes WHERE core_meal_id = ? AND protein_id IS ? AND veg_id IS ? AND flavor_id IS ? AND carb_id IS ? AND status != 'draft' LIMIT 1`,
   ).bind(d.meal.id, ...ids).first<{ id: number }>();
   if (found) return found.id;
   const row = await env.DB.prepare(
@@ -144,7 +151,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
     const d = pickDinner(ctx.planMeals, {
       dayIndex: i, twice: layout[i].twice, usedMealIds, usedVeg, recentCombos: ctx.recentCombos,
       daysSince: (id) => (ctx.last.has(id) ? daysBetween(ctx.last.get(id)!, dates[i]) : 999),
-      schoolLunch: ctx.lunches.get(dates[i]) ?? null, settings: ctx.settings, rand, longUsed, useSoon: ctx.useSoon,
+      schoolLunch: ctx.lunches.get(dates[i]) ?? null, settings: ctx.settings, rand, longUsed, useSoon: ctx.useSoon, preferred: ctx.preferred,
     });
     if (!d) continue;
     if (i >= 1 && i <= 5 && (d.meal.minutes ?? 0) > ctx.settings.weeknight_max_min) longUsed = true;
