@@ -6,6 +6,7 @@ export interface Env {
   ACCESS_TEAM: string;
   ACCESS_AUD: string;
   DEV_EMAIL?: string; // .dev.vars only
+  USDA_API_KEY?: string; // secret: npx wrangler secret put USDA_API_KEY
 }
 
 export type Data = { user: SessionUser };

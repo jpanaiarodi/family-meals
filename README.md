@@ -72,7 +72,7 @@ New tables arrive as numbered files in `migrations/`. After pulling, run `npm ru
 3. ✅ **Meal library:** core 10 with swaps, everyone's breakfast/lunch/snack meals, shopping list by section, recipe or person (branch `meal-library`). Recipes + cook mode added in `recipes`
 4. ✅ **Week planner:** Plan my week, swap any night, per-person plates, Sunday prep list, shopping list refresh (rules tested over 200 simulated weeks)
 5. ✅ **Shopping + pantry:** list built from the plan; Pantry tab (have/low/out, use soon → the planner works it in)
-6. **Today + tracking:** autopilot defaults, USDA macros, per-person bars
+6. ✅ **Today + macros:** each person's day from the plan, protein/fiber/calories from USDA vs targets; Family → Nutrition data to review matches
 6½. ✅ **Recipes + cook mode:** a recipe for every planned dinner built from its swaps, per-person callouts, timers, full-screen cook mode, your own versions, after-dinner ratings
 7. **AI remixes:** draft → cook → 👍 → joins the rotation
 8. **Desktop layout:** 7-column week, side panel for shopping/pantry

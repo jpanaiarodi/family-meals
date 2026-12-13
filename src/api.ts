@@ -1,4 +1,4 @@
-import type { CoreMeal, EditableStep, PantryItem, PantryStatus, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
+import type { CoreMeal, EditableStep, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -26,6 +26,11 @@ const httpApi = {
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),
   pantry: () => call<PantryItem[]>('/pantry'),
+  today: (date: string) => call<TodayData>(`/today?date=${date}`),
+  nutrition: () => call<NutritionRow[]>('/nutrition'),
+  lookupNutrition: () => call<{ done: { name: string; matched: string | null }[]; remaining: number }>('/nutrition/lookup', { method: 'POST' }),
+  patchNutrition: (id: number, body: { fdc_id?: number; unit_grams?: Record<string, number | null>; status?: 'checked' | 'missing' }) =>
+    call<{ ok: true }>(`/nutrition/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   setPantry: (ingredientId: number, status: PantryStatus | null, use_soon = false) =>
     call<{ ok: true }>(`/pantry/${ingredientId}`, { method: 'PUT', body: JSON.stringify({ status, use_soon }) }),
   saveRecipe: (remixId: number, steps: EditableStep[] | null) => call<{ ok: true }>(`/recipes/${remixId}`, { method: 'PUT', body: JSON.stringify({ steps }) }),

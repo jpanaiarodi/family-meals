@@ -214,3 +214,20 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
 .soonbtn { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; flex-shrink: 0; }
 .soonbtn.on { background: var(--orange-bg); border-color: var(--orange-bg); color: var(--orange-ink); }
 input[type=search] { -webkit-appearance: none; appearance: none; }
+
+/* Today + nutrition */
+.bars { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.barhead { display: flex; justify-content: space-between; font-size: 14px; }
+.track { height: 10px; border-radius: 5px; background: var(--sunk); margin-top: 4px; overflow: hidden; }
+.track span { display: block; height: 100%; background: var(--green); border-radius: 5px; }
+.notice { margin-top: 10px; }
+.meal-today { display: flex; gap: 12px; }
+.slotname { width: 76px; flex-shrink: 0; font: 700 11px/20px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.macros { color: var(--green-ink); font-weight: 600; }
+.linkcard { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; text-decoration: none; color: var(--ink); font-weight: 700; }
+.plain-list { list-style: none; padding: 0; }
+.nrow { display: flex; flex-direction: column; gap: 6px; }
+.nhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.nrow input { height: 40px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 10px; font-size: 16px; background: #FAF9F6; }
+.nrow label.small { display: flex; flex-direction: column; gap: 4px; }
+.nrow .fdc { width: 110px; }
