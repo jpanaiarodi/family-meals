@@ -10,7 +10,7 @@
     "db:migrate:local": "wrangler d1 migrations apply family-meals --local",
     "db:seed:local": "wrangler d1 execute family-meals --local --file=db/seed.sql && wrangler d1 execute family-meals --local --file=db/dev-users.sql",
     "start": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && wrangler d1 migrations apply family-meals --remote && wrangler deploy",
     "db:migrate:remote": "wrangler d1 migrations apply family-meals --remote",
     "db:seed:remote": "wrangler d1 execute family-meals --remote --file=db/seed.sql"
   },

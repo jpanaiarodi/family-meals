@@ -38,9 +38,12 @@ npm start                     # http://localhost:8787
 
 The API verifies the Access token on every request, so the app stays locked even if someone finds the URL.
 
-## Database changes
+## Shipping a change
 
-New tables arrive as numbered files in `migrations/`. After pulling, run `npm run db:migrate:remote` (and any new `db/seed-*.sql` named in the commit) before or right after deploying.
+1. Claude builds and tests it on a branch, then merges to `main` when you say "ship it".
+2. On your Mac: `git pull && npm run deploy`. That builds the app, applies any new database migrations (`migrations/`), and uploads it.
+
+Data changes now ship as migrations too, so there are no separate seed commands.
 
 ## What's in step 1
 
