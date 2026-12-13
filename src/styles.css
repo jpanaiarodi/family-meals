@@ -272,3 +272,10 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 .ai { margin-top: 10px; }
 .ideacard { display: flex; flex-direction: column; gap: 6px; background: #F6F4EE; }
 .ideacard ol { font-size: 14px; line-height: 1.5; }
+
+/* Store picker on each shopping item: a small chip that opens the store list */
+.storepick { flex: none; width: 76px; height: 28px; padding: 0 18px 0 8px; border: 1px solid var(--line-2); border-radius: 999px;
+  background: #FAF9F6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236B736E' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 6px center;
+  appearance: none; -webkit-appearance: none; font-size: 12px; color: var(--muted); text-overflow: ellipsis; cursor: pointer; }
+.items li.done .storepick { opacity: .5; }
+.newfood { flex-wrap: wrap; }
