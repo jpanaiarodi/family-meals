@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import type { NutritionRow } from '../../shared/types';
+import { api, ApiError } from '../api';
+
+const STATUS = { missing: 'Not looked up', none: 'No USDA match', matched: 'Matched', checked: 'Checked ✓' } as const;
+
+function Row({ r, onChange }: { r: NutritionRow; onChange: () => void }) {
+  const [fdc, setFdc] = useState('');
+  const [grams, setGrams] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState('');
+  const run = async (body: Parameters<typeof api.patchNutrition>[1]) => {
+    setMsg('Saving…');
+    try { await api.patchNutrition(r.id, body); setMsg(''); onChange(); }
+    catch (e) { setMsg(e instanceof ApiError ? e.message : 'Could not save'); }
+  };
+  const n = r.nutrients;
+  return (
+    <li className="card nrow">
+      <div className="nhead"><strong>{r.name}</strong><span className={`chip small ${r.status === 'checked' ? 'green' : r.status === 'matched' ? '' : 'orange'}`}>{STATUS[r.status]}</span></div>
+      {r.fdc_desc && <span className="small">USDA: {r.fdc_desc}{r.fdc_id ? ` (#${r.fdc_id})` : ''}</span>}
+      {n && <span className="small">Per 100 g: {n.kcal} kcal · {n.protein} g protein · {n.fiber} g fiber</span>}
+      {Object.keys(r.unit_grams).length > 0 && <span className="small">Weights: {Object.entries(r.unit_grams).map(([u, g]) => `1 ${u} = ${g} g`).join(' · ')}</span>}
+      {r.status !== 'missing' && r.units_missing.map((u) => (
+        <form key={u} className="row" onSubmit={(e) => { e.preventDefault(); const g = Number(grams[u]); if (g > 0) run({ unit_grams: { [u]: g } }); }}>
+          <label className="small">How many grams is 1 {u} of {r.name.toLowerCase()}?
+            <input type="number" inputMode="decimal" min={1} value={grams[u] ?? ''} onChange={(e) => setGrams({ ...grams, [u]: e.target.value })} />
+          </label>
+          <button className="pill" type="submit">Save</button>
+        </form>
+      ))}
+      <div className="row">
+        {r.status === 'matched' && <button type="button" className="pill" onClick={() => run({ status: 'checked' })}>Looks right</button>}
+        {r.status !== 'missing' && <form className="row" onSubmit={(e) => { e.preventDefault(); const id = Number(fdc); if (id > 0) run({ fdc_id: id }); }}>
+          <label className="sr" htmlFor={`fdc-${r.id}`}>USDA food number for {r.name}</label>
+          <input id={`fdc-${r.id}`} className="fdc" inputMode="numeric" placeholder="USDA #" value={fdc} onChange={(e) => setFdc(e.target.value.replace(/\D/g, ''))} />
+          <button className="pill" type="submit">Use this match</button>
+        </form>}
+      </div>
+      {msg && <span className="small" role="status">{msg}</span>}
+    </li>
+  );
+}
+
+export default function Nutrition() {
+  const [rows, setRows] = useState<NutritionRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [error, setError] = useState('');
+  const load = () => api.nutrition().then(setRows).catch(() => setError('Could not load'));
+  useEffect(() => { load(); }, []);
+
+  const lookupAll = async () => {
+    setBusy(true); setError('');
+    try {
+      let matched = 0;
+      for (let i = 0; i < 20; i++) {
+        const r = await api.lookupNutrition();
+        matched += r.done.length;
+        setProgress(`Looked up ${matched}… ${r.remaining} to go`);
+        if (r.remaining === 0 || r.done.length === 0) break;
+      }
+      setProgress('Done. Give the matches a quick look below.');
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'Lookup failed'); }
+    setBusy(false); load();
+  };
+
+  const missing = rows?.filter((r) => r.status === 'missing').length ?? 0;
+  const needsGrams = rows?.filter((r) => r.status !== 'missing' && r.units_missing.length > 0).length ?? 0;
+  return (
+    <section className="narrow">
+      <a href="#family" className="back">‹ Family</a>
+      <h1>Nutrition data</h1>
+      <p className="small">Each ingredient is matched to a food in USDA FoodData Central, which supplies its protein, fiber and calories. Find a better match at fdc.nal.usda.gov and paste its number to swap it.</p>
+      <div className="row actions">
+        <button type="button" className="pill on" onClick={lookupAll} disabled={busy || missing === 0}>{busy ? 'Looking up…' : `Look up missing (${missing})`}</button>
+        {needsGrams > 0 && <span className="small">{needsGrams} need a weight</span>}
+      </div>
+      {progress && <p className="small" role="status">{progress}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {!rows ? <p className="muted">Loading…</p> : <ul className="list plain-list">{rows.map((r) => <Row key={r.id} r={r} onChange={load} />)}</ul>}
+    </section>
+  );
+}

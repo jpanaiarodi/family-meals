@@ -98,6 +98,7 @@ export default function Family({ household, onSaved }: { household: Household; o
       <div className="members">
         {household.members.map((m) => <MemberCard key={m.id} m={m} onSaved={onSaved} />)}
       </div>
+      <a href="#nutrition" className="card linkcard">Nutrition data <span className="small">USDA matches and package weights ›</span></a>
     </section>
   );
 }

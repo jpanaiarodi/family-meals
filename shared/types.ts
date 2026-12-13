@@ -145,3 +145,28 @@ export interface PantryItem {
   status: PantryStatus | null; // null = not tracked
   use_soon: boolean;
 }
+
+// ───────── Nutrition ─────────
+export interface Per100g { kcal: number; protein: number; fiber: number; carbs: number; fat: number }
+export interface NutritionRow {
+  id: number;
+  name: string;
+  status: 'missing' | 'matched' | 'checked' | 'none';
+  fdc_id: number | null;
+  fdc_desc: string | null;
+  nutrients: Per100g | null;
+  unit_grams: Record<string, number>;
+  units_used: string[];        // units recipes and meals use, e.g. ["cup","each"]
+  units_missing: string[];     // used units with no gram weight yet
+}
+export interface Macros { kcal: number; protein: number; fiber: number }
+export interface TodayMeal { slot: 'breakfast' | 'lunch' | 'snack' | 'dinner'; name: string; note: string | null; counted: boolean; macros: Macros; missing: string[] }
+export interface TodayPerson {
+  member_id: number;
+  track_numbers: boolean;
+  show_calories: boolean;
+  targets: { protein: number | null; fiber: number | null; kcal: number | null };
+  meals: TodayMeal[];
+  totals: Macros;
+}
+export interface TodayData { date: string; people: TodayPerson[]; missing_data: number }
