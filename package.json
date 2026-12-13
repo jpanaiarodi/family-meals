@@ -4,11 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "local:setup": "node -e \"require('fs').writeFileSync('.dev.vars','DEV_EMAIL=dev@local\\n')\" && npm run db:migrate:local && npm run db:seed:local && npm run build",
+    "local": "concurrently -k -n api,app -c blue,green \"wrangler dev --port 8787\" \"vite --open\"",
+    "local:reset": "node -e \"require('fs').rmSync('.wrangler',{recursive:true,force:true})\" && npm run local:setup",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "build:claude": "tsc -b && VITE_TARGET=claude vite build --base ./ --outDir dist-claude",
     "db:migrate:local": "wrangler d1 migrations apply family-meals --local",
-    "db:seed:local": "wrangler d1 execute family-meals --local --file=db/seed.sql && wrangler d1 execute family-meals --local --file=db/dev-users.sql",
+    "db:seed:local": "wrangler d1 execute family-meals --local --file=db/seed.sql && wrangler d1 execute family-meals --local --file=db/seed-meals.sql && wrangler d1 execute family-meals --local --file=db/seed-units.sql && wrangler d1 execute family-meals --local --file=db/seed-recipes.sql && wrangler d1 execute family-meals --local --file=db/dev-users.sql",
     "start": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler d1 migrations apply family-meals --remote && wrangler deploy",
     "db:migrate:remote": "wrangler d1 migrations apply family-meals --remote",
@@ -25,6 +28,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^9.2.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "wrangler": "^4.173.1"

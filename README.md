@@ -15,16 +15,21 @@ Design mockup: the "Family Meal Planner" canvas (8 phone screens).
 | AI | Claude API, called only from a Function; key stored as a Pages secret | Remix ideas + draft recipes. Never computes macros. |
 | Nutrition | USDA FoodData Central API (free key), results cached on `ingredients.fdc_id` | Real numbers for protein, fiber, calories |
 
-## Run it locally
+## Run it locally (try changes before they go live)
 
+One time:
 ```bash
 npm install
-cp .dev.vars.example .dev.vars
-npm run db:migrate:local      # creates the local D1 database
-npm run db:seed:local         # loads the family + a sample week, and a dev login
-npm start                     # http://localhost:8787
+npm run local:setup     # local database with the family + sample data, signs you in as Jaime
 ```
 
+Every time:
+```bash
+npm run local           # opens http://localhost:5173 — edits to src/ show up instantly
+```
+Stop it with Ctrl+C. `npm run local:reset` starts the local database over.
+
+The local database is separate from the real one: nothing you click here touches the live app.
 `.dev.vars` signs you in as Jaime on localhost only. It never works on a real domain.
 
 ## Deploy (one time)
