@@ -5,7 +5,7 @@ import { Initials } from '../components/Initials';
 import { Segmented } from '../components/Segmented';
 import { fmtDate, openingWeek } from '../week';
 
-type View = 'section' | 'recipe' | 'person';
+type View = 'section' | 'store' | 'recipe' | 'person';
 const SECTIONS = ['Produce', 'Protein', 'Dairy & eggs', 'Pantry', 'Frozen', 'Other', 'Extras'];
 type Group = { key: string; label: string; note: string; items: ShoppingItem[]; sub: (i: ShoppingItem) => string };
 
@@ -39,6 +39,9 @@ export default function Shopping({ household }: { household: Household }) {
     setDraft('');
     try { await api.addExtra(name, week); await load(); } catch { setDraft(name); setError('Could not add that'); }
   };
+  const changeStore = async (item: ShoppingItem, store_id: number | null) => {
+    try { await api.setItemStore(item.id, store_id); await load(); } catch { setError('Could not change the store'); }
+  };
   const remove = async (item: ShoppingItem) => {
     try { await api.deleteItem(item.id); await load(); } catch { setError('Could not remove that'); }
   };
@@ -49,13 +52,22 @@ export default function Shopping({ household }: { household: Household }) {
   if (view === 'section') {
     for (const s of SECTIONS) {
       const xs = items.filter((i) => i.section === s);
-      if (xs.length) groups.push({ key: s, label: s, note: `${xs.length}`, items: xs, sub: (i) => [i.recipes.join(', '), i.store].filter(Boolean).join(' · ') });
+      if (xs.length) groups.push({ key: s, label: s, note: `${xs.length}`, items: xs, sub: (i) => i.recipes.join(', ') });
     }
+  } else if (view === 'store') {
+    const order = new Map(SECTIONS.map((s, n) => [s, n]));
+    const bySection = (a: ShoppingItem, b: ShoppingItem) => (order.get(a.section) ?? 99) - (order.get(b.section) ?? 99) || a.name.localeCompare(b.name);
+    for (const st of household.stores) {
+      const xs = items.filter((i) => i.store_id === st.id).sort(bySection);
+      if (xs.length) groups.push({ key: `s${st.id}`, label: st.name, note: `${xs.filter((i) => !i.checked).length} left`, items: xs, sub: (i) => i.section });
+    }
+    const none = items.filter((i) => !household.stores.some((s) => s.id === i.store_id)).sort(bySection);
+    if (none.length) groups.push({ key: 'nostore', label: 'No store yet', note: `${none.length}`, items: none, sub: (i) => i.section });
   } else if (view === 'recipe') {
     const names = [...new Set(items.flatMap((i) => i.recipes))];
     for (const r of names) {
       const xs = items.filter((i) => i.recipes.includes(r));
-      groups.push({ key: r, label: r, note: `${xs.length}`, items: xs, sub: (i) => [i.section, i.store].filter(Boolean).join(' · ') });
+      groups.push({ key: r, label: r, note: `${xs.length}`, items: xs, sub: (i) => i.section });
     }
   } else {
     for (const m of members) {
@@ -78,7 +90,7 @@ export default function Shopping({ household }: { household: Household }) {
       {items.length > 0 && <p className="progress">{done} of {items.length} in the cart</p>}
 
       <Segmented label="Group the list" value={view} onChange={setView}
-        options={[{ id: 'section', label: 'By section' }, { id: 'recipe', label: 'By recipe' }, { id: 'person', label: 'By person' }] as const} />
+        options={[{ id: 'section', label: 'Section' }, { id: 'store', label: 'Store' }, { id: 'recipe', label: 'Recipe' }, { id: 'person', label: 'Person' }] as const} />
 
       <form className="addrow" onSubmit={addExtra}>
         <label className="sr" htmlFor="extra">Add an item</label>
@@ -103,6 +115,12 @@ export default function Shopping({ household }: { household: Household }) {
                         <span className="small">{g.sub(i)}</span>
                       </span>
                     </label>
+                    <label className="sr" htmlFor={`store-${i.id}`}>Store for {i.name}</label>
+                    <select id={`store-${i.id}`} className="storepick" value={i.store_id ?? ''}
+                      onChange={(e) => changeStore(i, e.target.value ? Number(e.target.value) : null)}>
+                      <option value="">No store</option>
+                      {household.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
                     {i.source === 'extra'
                       ? <button type="button" className="x" aria-label={`Remove ${i.name}`} onClick={() => remove(i)}>×</button>
                       : <Initials ids={i.people} members={members} />}

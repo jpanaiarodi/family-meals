@@ -109,6 +109,8 @@ export interface ShoppingItem {
   unit: string | null;
   section: string;   // Produce, Protein, Dairy & eggs, Pantry, Frozen, Extras
   store: string | null;
+  store_id: number | null;
+  ingredient_id: number | null; // null for typed-in extras
   people: number[];  // member ids
   recipes: string[];
   checked: boolean;

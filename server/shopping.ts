@@ -112,14 +112,14 @@ export async function buildList(env: Env, household_id: number, week: string | n
 }
 
 type ItemRow = {
-  id: number; name: string; qty: number | null; unit: string | null; section: string | null;
+  id: number; name: string; store_id: number | null; ingredient_id: number | null; qty: number | null; unit: string | null; section: string | null;
   store: string | null; people: string; recipes: string; checked: number; source: 'plan' | 'extra';
 };
 
 export async function readList(env: Env, household_id: number, week: string | null): Promise<ShoppingList> {
   const week_of = weekDates(week)[0];
   const { results } = await env.DB.prepare(
-    `SELECT s.id, COALESCE(i.name, s.free_text) AS name, s.qty, s.unit, i.aisle AS section, st.name AS store,
+    `SELECT s.id, s.store_id, s.ingredient_id, COALESCE(i.name, s.free_text) AS name, s.qty, s.unit, i.aisle AS section, st.name AS store,
             s.people, s.recipes, s.checked, s.source
        FROM shopping_items s
        LEFT JOIN ingredients i ON i.id = s.ingredient_id

@@ -29,7 +29,8 @@ const httpApi = {
   keepRemix: (id: number) => call<{ ok: true }>(`/remixes/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved' }) }),
   tossRemix: (id: number) => call<{ ok: true }>(`/remixes/${id}`, { method: 'DELETE' }),
   addBrick: (b: BrickInput) => call<{ id: number }>('/bricks', { method: 'POST', body: JSON.stringify(b) }),
-  addIngredient: (name: string, section: string) => call<{ id: number; name: string }>('/ingredients', { method: 'POST', body: JSON.stringify({ name, section }) }),
+  addIngredient: (name: string, section: string, store_id: number | null = null) =>
+    call<{ id: number; name: string }>('/ingredients', { method: 'POST', body: JSON.stringify({ name, section, store_id }) }),
   addPersonal: (p: PersonalInput) => call<{ id: number }>('/personal', { method: 'POST', body: JSON.stringify(p) }),
   editPersonal: (id: number, p: PersonalInput) => call<{ ok: true }>(`/personal/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
   removePersonal: (id: number) => call<{ ok: true }>(`/personal/${id}`, { method: 'DELETE' }),
@@ -61,6 +62,7 @@ const httpApi = {
   shopping: (week: string) => call<ShoppingList>(`/shopping?week=${week}`),
   buildShopping: (week: string) => call<ShoppingList>('/shopping/generate', { method: 'POST', body: JSON.stringify({ week }) }),
   addExtra: (name: string, week: string) => call<{ id: number }>('/shopping/items', { method: 'POST', body: JSON.stringify({ name, week }) }),
+  setItemStore: (id: number, store_id: number | null) => call<{ ok: true }>(`/shopping/items/${id}`, { method: 'PATCH', body: JSON.stringify({ store_id }) }),
   checkItem: (id: number, checked: boolean) => call<{ ok: true }>(`/shopping/items/${id}`, { method: 'PATCH', body: JSON.stringify({ checked }) }),
   deleteItem: (id: number) => call<{ ok: true }>(`/shopping/items/${id}`, { method: 'DELETE' }),
 };

@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   SECTIONS, UNITS, type BrickFull, type BrickKind, type CoreMeal, type IngredientLine,
   type Member, type PantryItem, type PersonalMeal, type Slot,
 } from '../../shared/types';
 import { api, ApiError } from '../api';
+
+let storesOnce: Promise<{ id: number; name: string }[]> | null = null;
+const loadStores = () => (storesOnce ??= api.household().then((h) => h.stores).catch(() => { storesOnce = null; return []; }));
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Could not save');
 const KINDS: { kind: BrickKind; label: string }[] = [
@@ -17,13 +20,16 @@ export function IngredientRows({ value, onChange, foods, onFoodAdded, note }: {
 }) {
   const [q, setQ] = useState('');
   const [section, setSection] = useState<string>('Produce');
+  const [stores, setStores] = useState<{ id: number; name: string }[]>([]);
+  const [store, setStore] = useState<number | null>(null);
+  useEffect(() => { loadStores().then((s) => { setStores(s); setStore((cur) => cur ?? s.find((x) => x.name === 'Giant')?.id ?? s[0]?.id ?? null); }); }, []);
   const [err, setErr] = useState('');
   const term = q.trim().toLowerCase();
   const matches = term ? foods.filter((f) => f.name.toLowerCase().includes(term) && !value.some((v) => v.ingredient_id === f.ingredient_id)).slice(0, 6) : [];
   const exact = foods.some((f) => f.name.toLowerCase() === term);
   const add = (id: number, name: string) => { onChange([...value, { ingredient_id: id, name, qty: 1, unit: 'each' }]); setQ(''); };
   const create = async () => {
-    try { const r = await api.addIngredient(q.trim(), section); onFoodAdded({ ingredient_id: r.id, name: r.name, section, status: null, use_soon: false }); add(r.id, r.name); setErr(''); }
+    try { const r = await api.addIngredient(q.trim(), section, store); onFoodAdded({ ingredient_id: r.id, name: r.name, section, status: null, use_soon: false }); add(r.id, r.name); setErr(''); }
     catch (e) { setErr(errText(e)); }
   };
   const set = (i: number, patch: Partial<IngredientLine>) => onChange(value.map((v, n) => (n === i ? { ...v, ...patch } : v)));
@@ -49,6 +55,12 @@ export function IngredientRows({ value, onChange, foods, onFoodAdded, note }: {
           <span className="small grow">Not on the list?</span>
           <label className="sr" htmlFor="newfood-section">Section</label>
           <select id="newfood-section" value={section} onChange={(e) => setSection(e.target.value)}>{SECTIONS.map((s) => <option key={s}>{s}</option>)}</select>
+          {stores.length > 0 && <>
+            <label className="sr" htmlFor="newfood-store">Store</label>
+            <select id="newfood-store" value={store ?? ''} onChange={(e) => setStore(e.target.value ? Number(e.target.value) : null)}>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </>}
           <button type="button" className="pill" onClick={create}>Add “{q.trim()}”</button>
         </div>
       )}
