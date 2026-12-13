@@ -6,6 +6,7 @@ import Plan from './screens/Plan';
 import Family from './screens/Family';
 import Meals from './screens/Meals';
 import Shopping from './screens/Shopping';
+import Recipe from './screens/Recipe';
 import Placeholder from './screens/Placeholder';
 
 const TABS = [
@@ -18,19 +19,23 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
+// #plan, #shop… or #recipe-2026-12-20 for one night's recipe (shown under the Plan tab)
+const recipeFromHash = () => location.hash.match(/^#\/?recipe-(\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
 const tabFromHash = (): Tab => {
+  if (recipeFromHash()) return 'plan';
   const h = location.hash.replace(/^#\/?/, '');
   return (TABS.find((t) => t.id === h)?.id ?? 'plan') as Tab;
 };
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [recipeDate, setRecipeDate] = useState<string | null>(recipeFromHash);
   const [me, setMe] = useState<SessionUser | null>(null);
   const [household, setHousehold] = useState<Household | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash());
+    const onHash = () => { setTab(tabFromHash()); setRecipeDate(recipeFromHash()); scrollTo(0, 0); };
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -59,7 +64,7 @@ export default function App() {
         <div className="who">Signed in as {me.name}</div>
       </nav>
       <main className="content">
-        {tab === 'plan' && <Plan household={household} />}
+        {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} />)}
         {tab === 'family' && <Family household={household} onSaved={reloadHousehold} />}
         {tab === 'today' && <Placeholder title="Today" step="6" />}
         {tab === 'meals' && <Meals household={household} />}

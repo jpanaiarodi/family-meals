@@ -81,9 +81,10 @@ export default function Plan({ household }: { household: Household }) {
                   <div className="title">
                     {d.kind === 'empty' ? <span className="muted">Nothing planned</span>
                       : d.kind === 'free' || d.kind === 'out' ? <span className="muted">Free night</span>
-                      : d.kind === 'leftover' ? `Leftovers: ${d.title}` : d.title}
+                      : d.kind === 'leftover' ? `Leftovers: ${d.title}`
+                      : <a href={`#recipe-${d.date}`} className="dishlink">{d.title}</a>}
                   </div>
-                  {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
+                  {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal} · <a href={`#recipe-${d.date}`}>Recipe ›</a></div>}
                   {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
                   {d.plates.length > 0 && (
                     <ul className="plates">
