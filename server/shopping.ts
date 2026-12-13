@@ -5,7 +5,7 @@ import type { ShoppingItem, ShoppingList } from '../shared/types';
 import { daysIn, weekDates } from './week';
 import { lunchFactors } from './leftovers';
 
-const WHOLE_UNITS = new Set(['each', 'can', 'box', 'bag', 'tub', 'head', 'loaf', 'pack', 'jar', 'pint', 'block']);
+const WHOLE_UNITS = new Set(['each', 'can', 'box', 'bag', 'tub', 'head', 'loaf', 'pack', 'jar', 'pint', 'block', 'serving']);
 
 /** Round up to something you can buy: whole packages, or quarter pounds/cups. */
 export function buyable(qty: number, unit: string): number {

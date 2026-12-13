@@ -191,5 +191,5 @@ export interface PersonalInput {
   member_id: number; slot: Slot; name: string; note: string | null; days: 'daily' | 'weekdays' | 'weekends';
   usual: boolean; shop: boolean; tags: string[]; ingredients: IngredientLine[];
 }
-export const UNITS = ['each', 'cup', 'tbsp', 'tsp', 'oz', 'lb', 'g', 'slice', 'can', 'bag', 'box', 'jar', 'pack', 'head', 'bunch', 'pint'] as const;
+export const UNITS = ['each', 'cup', 'tbsp', 'tsp', 'oz', 'lb', 'g', 'slice', 'can', 'bag', 'box', 'jar', 'pack', 'head', 'bunch', 'pint', 'serving'] as const;
 export const SECTIONS = ['Produce', 'Protein', 'Dairy & eggs', 'Pantry', 'Frozen', 'Other'] as const;

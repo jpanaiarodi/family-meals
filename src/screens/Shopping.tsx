@@ -9,7 +9,7 @@ type View = 'section' | 'recipe' | 'person';
 const SECTIONS = ['Produce', 'Protein', 'Dairy & eggs', 'Pantry', 'Frozen', 'Other', 'Extras'];
 type Group = { key: string; label: string; note: string; items: ShoppingItem[]; sub: (i: ShoppingItem) => string };
 
-const amount = (i: ShoppingItem) => (i.qty == null ? '' : i.unit === 'each' ? `${i.qty}` : `${i.qty} ${i.unit}`);
+const amount = (i: ShoppingItem) => (i.qty == null ? '' : i.unit === 'each' ? `${i.qty}` : i.unit === 'serving' ? `${i.qty} serving${i.qty === 1 ? '' : 's'}` : `${i.qty} ${i.unit}`);
 
 export default function Shopping({ household }: { household: Household }) {
   const week = openingWeek();

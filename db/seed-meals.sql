@@ -39,6 +39,8 @@ INSERT OR IGNORE INTO ingredients (name, aisle, store_id, tags) VALUES ('Bananas
 UPDATE ingredients SET aisle = 'Produce', store_id = 2, tags = '[]' WHERE name = 'Bananas';
 INSERT OR IGNORE INTO ingredients (name, aisle, store_id, tags) VALUES ('Apples', 'Produce', 2, '[]');
 UPDATE ingredients SET aisle = 'Produce', store_id = 2, tags = '[]' WHERE name = 'Apples';
+INSERT OR IGNORE INTO ingredients (name, aisle, store_id, tags) VALUES ('Fruit, your pick', 'Produce', 2, '[]');
+UPDATE ingredients SET aisle = 'Produce', store_id = 2, tags = '[]' WHERE name = 'Fruit, your pick';
 INSERT OR IGNORE INTO ingredients (name, aisle, store_id, tags) VALUES ('Pineapple', 'Produce', 2, '[]');
 UPDATE ingredients SET aisle = 'Produce', store_id = 2, tags = '[]' WHERE name = 'Pineapple';
 INSERT OR IGNORE INTO ingredients (name, aisle, store_id, tags) VALUES ('Avocados', 'Produce', 2, '[]');
@@ -299,7 +301,7 @@ INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_i
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 6, id, 0.5, 'each' FROM ingredients WHERE name = 'Lemons';
 INSERT OR REPLACE INTO personal_meals (id, member_id, slot, name, note, usual, days, tags, shop) VALUES (7, 1, 'snack', 'Boiled eggs + fruit', 'Boil a dozen on prep day', 1, 'weekdays', '[]', 1);
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 7, id, 2, 'each' FROM ingredients WHERE name = 'Eggs';
-INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 7, id, 1, 'each' FROM ingredients WHERE name = 'Apples';
+INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 7, id, 1, 'serving' FROM ingredients WHERE name = 'Fruit, your pick';
 INSERT OR REPLACE INTO personal_meals (id, member_id, slot, name, note, usual, days, tags, shop) VALUES (8, 1, 'snack', 'Edamame + string cheese', '', 0, 'weekdays', '["Post-workout"]', 1);
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 8, id, 0.25, 'bag' FROM ingredients WHERE name = 'Edamame';
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 8, id, 1, 'each' FROM ingredients WHERE name = 'String cheese';
@@ -344,9 +346,9 @@ INSERT OR REPLACE INTO personal_meals (id, member_id, slot, name, note, usual, d
 INSERT OR REPLACE INTO personal_meals (id, member_id, slot, name, note, usual, days, tags, shop) VALUES (21, 3, 'lunch', 'Cheese quesadilla + fruit', '', 0, 'weekends', '["Safe food"]', 1);
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 21, id, 1, 'each' FROM ingredients WHERE name = 'Flour tortillas';
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 21, id, 0.25, 'cup' FROM ingredients WHERE name = 'Shredded cheese';
-INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 21, id, 0.5, 'each' FROM ingredients WHERE name = 'Apples';
+INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 21, id, 0.5, 'serving' FROM ingredients WHERE name = 'Fruit, your pick';
 INSERT OR REPLACE INTO personal_meals (id, member_id, slot, name, note, usual, days, tags, shop) VALUES (22, 3, 'snack', 'After-school snack plate', 'Fruit, 1 veg, cheese, a grain, PB or yogurt dip', 1, 'weekdays', '[]', 1);
-INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 22, id, 0.5, 'each' FROM ingredients WHERE name = 'Apples';
+INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 22, id, 0.5, 'serving' FROM ingredients WHERE name = 'Fruit, your pick';
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 22, id, 0.25, 'each' FROM ingredients WHERE name = 'Cucumber';
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 22, id, 1, 'oz' FROM ingredients WHERE name = 'Cheddar cheese';
 INSERT OR REPLACE INTO personal_meal_ingredients (personal_meal_id, ingredient_id, qty, unit) SELECT 22, id, 0.1, 'box' FROM ingredients WHERE name = 'Crackers';

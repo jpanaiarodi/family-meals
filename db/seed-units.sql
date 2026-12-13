@@ -28,3 +28,11 @@ UPDATE ingredients SET unit_grams = '{"each": 64}' WHERE name = 'Whole-wheat wra
 UPDATE ingredients SET unit_grams = '{"each": 28}' WHERE name = 'String cheese';
 UPDATE ingredients SET unit_grams = '{"each": 1000}' WHERE name = 'Kabocha squash';
 UPDATE ingredients SET unit_grams = '{"each": 150}' WHERE name = 'Avocados';
+
+-- Generic snack fruit (see migration 0008)
+UPDATE ingredients
+   SET fdc_desc = 'Average of apple, banana, berries, orange',
+       nutrients = '{"kcal":57,"protein":0.8,"fiber":2.4,"carbs":14.5,"fat":0.3}',
+       unit_grams = '{"serving":150,"cup":150,"each":150}',
+       nutrition_status = 'checked'
+ WHERE name = 'Fruit, your pick';
