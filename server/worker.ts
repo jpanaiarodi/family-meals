@@ -13,6 +13,8 @@ import { onRequestGet as prep } from './api/prep';
 import { onRequestGet as recipe } from './api/recipe';
 import { onRequestPut as putRecipe } from './api/recipes/[id]';
 import { onRequestPost as rate } from './api/ratings';
+import { onRequestGet as pantry } from './api/pantry';
+import { onRequestPut as putPantry } from './api/pantry/[id]';
 import { onRequestPatch as patchPrep } from './api/prep/[id]';
 import { onRequestGet as personal } from './api/personal';
 import { onRequestPut as putPick } from './api/personal/picks';
@@ -34,6 +36,8 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['GET', /^\/api\/recipe$/, recipe, []],
   ['PUT', /^\/api\/recipes\/(\d+)$/, putRecipe, ['id']],
   ['POST', /^\/api\/ratings$/, rate, []],
+  ['GET', /^\/api\/pantry$/, pantry, []],
+  ['PUT', /^\/api\/pantry\/(\d+)$/, putPantry, ['id']],
   ['PATCH', /^\/api\/prep\/(\d+)$/, patchPrep, ['id']],
   ['GET', /^\/api\/personal$/, personal, []],
   ['PUT', /^\/api\/personal\/picks$/, putPick, []],

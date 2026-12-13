@@ -1,4 +1,4 @@
-import type { CoreMeal, EditableStep, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
+import type { CoreMeal, EditableStep, PantryItem, PantryStatus, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -25,6 +25,9 @@ const httpApi = {
   swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),
+  pantry: () => call<PantryItem[]>('/pantry'),
+  setPantry: (ingredientId: number, status: PantryStatus | null, use_soon = false) =>
+    call<{ ok: true }>(`/pantry/${ingredientId}`, { method: 'PUT', body: JSON.stringify({ status, use_soon }) }),
   saveRecipe: (remixId: number, steps: EditableStep[] | null) => call<{ ok: true }>(`/recipes/${remixId}`, { method: 'PUT', body: JSON.stringify({ steps }) }),
   rate: (body: { remix_id: number; date: string; member_id: number; thumbs?: 1 | -1 | null; ate_it?: boolean }) =>
     call<{ ok: true; retired: boolean }>('/ratings', { method: 'POST', body: JSON.stringify(body) }),
