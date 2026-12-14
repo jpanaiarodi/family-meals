@@ -142,12 +142,16 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
   const [meals, setMeals] = useState<WeekMeals | null>(null);
   const [editing, setEditing] = useState<{ date: string; slot: Slot } | null>(null); // a breakfast/lunch/snack square being changed
   const [wrapRef, width] = useWidth<HTMLDivElement>();
+  const [sel, setSel] = useState<string>(localToday());
+  const [prepOpen, setPrepOpen] = useState(false); // phone: the day whose meals show under the dinners
 
   const load = (w: string) =>
     Promise.all([api.plan(w), api.prep(w), api.week(w)])
       .then(([p, t, m]) => { setPlan(p); setPrep(t); setMeals(m); })
       .catch(() => setError('Could not load this week'));
   useEffect(() => { setError(null); setConfirming(false); load(week); }, [week]);
+  // Phone: show today if it's in this week, else the week's first day
+  useEffect(() => { if (plan && !plan.days.some((d) => d.date === sel)) setSel(plan.days.some((d) => d.date === localToday()) ? localToday() : plan.days[0].date); }, [plan?.week_of]);
 
   const run = async (key: string, job: () => Promise<unknown>) => {
     setBusy(key); setError(null); setConfirming(false);
@@ -198,6 +202,11 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
             {planned && lefts > 0 && <span className="chip orange">{lefts} leftover nights</span>}
             {planned && 7 - cooks - lefts > 0 && <span className="chip">{7 - cooks - lefts} night{7 - cooks - lefts > 1 ? 's' : ''} off</span>}
             <span className="spacer" />
+            {prep && prep.tasks.length > 0 && (
+              <button type="button" className={`pill${prep.tasks.every((t) => t.done) ? '' : ' preppill'}`} onClick={() => setPrepOpen(true)}>
+                <Icon name="prep" size={16} /> Sunday prep <span className="count">{prep.tasks.filter((t) => t.done).length}/{prep.tasks.length}</span>
+              </button>
+            )}
             <button type="button" className="pill" onClick={() => setSettings('edit')}><Icon name="settings" size={16} /> Week settings</button>
             {!planned ? (
               <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Plan dinners'}</button>
@@ -215,7 +224,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
 
           <div className="weekhead">
             <PersonSwitch members={household.members} value={who} onChange={setWho} meId={meId} />
-            <span className="small">Tap any square to change it.</span>
+            <span className="small">{width >= 900 ? "Tap any square to change it, or a day for everyone's meals." : "Tap a dinner or a meal to change it."}</span>
           </div>
           <div className="weekwrap" ref={wrapRef}>
             {width >= 900 ? (
@@ -224,7 +233,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                   <span role="columnheader" />
                   {plan.days.map((d) => (
                     <span role="columnheader" key={d.date} className={`wg-day${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`}>
-                      {d.date === localToday() ? 'Today' : fmt(d.date, { weekday: 'short' })} <strong>{fmt(d.date, { day: 'numeric' })}</strong>
+                      <a href={`#day-${d.date}`} title="Everyone's meals this day">{d.date === localToday() ? 'Today' : fmt(d.date, { weekday: 'short' })} <strong>{fmt(d.date, { day: 'numeric' })}</strong> <span className="chev" aria-hidden="true">›</span></a>
                     </span>
                   ))}
                 </div>
@@ -247,38 +256,63 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                 )}
               </div>
             ) : (
-              <ol className="daylist">
-                {plan.days.map((d, i) => (
-                  <li key={d.date} className={`card dayblock${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`}>
-                    <div className="dayhead">
-                      <span className="date"><span>{d.date === localToday() ? 'TODAY' : fmt(d.date, { weekday: 'short' }).toUpperCase()}</span> <strong>{fmt(d.date, { day: 'numeric' })}</strong></span>
-                      <DayTotal p={person(i)} />
-                    </div>
-                    {SLOTS.map(({ slot, label }) => (
-                      <div key={slot} className="dayrow">
-                        <span className="slotname">{label}</span>
-                        {slot === 'dinner' ? <DinnerCell d={d} onClick={() => openChoose(d)} />
-                          : <MealCell items={itemsFor(i, slot)} label={`${label} ${fmt(d.date, { weekday: 'long' })}`} onClick={() => setEditing({ date: d.date, slot })} />}
+              <div className="mweek">
+                <h3 className="label">Dinners · whole family</h3>
+                <ul className="dinnerlist">
+                  {plan.days.map((d) => {
+                    const off = d.kind === 'free' || d.kind === 'out' ? OFF_NIGHTS[d.off ?? 'fend'] : null;
+                    return (
+                      <li key={d.date}>
+                        <button type="button" className={`dl-row ${d.kind}${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`} onClick={() => openChoose(d)}>
+                          <span className="dl-day">{d.date === localToday() ? 'Today' : fmt(d.date, { weekday: 'short' })} <strong>{fmt(d.date, { day: 'numeric' })}</strong></span>
+                          <span className="dl-name">{off ? `${off.emoji} ${off.label}` : d.kind === 'leftover' ? 'Leftovers' : d.kind === 'empty' ? '+ Plan dinner' : d.title}</span>
+                          {d.cook_twice && <span className="celltag">Big batch</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <h3 className="label">{who === meId ? 'Your meals' : `${member?.name}'s meals`}</h3>
+                <div className="daystrip" role="group" aria-label="Day">
+                  {plan.days.map((d, i) => {
+                    const dot = (slot: Slot | 'dinner') => {
+                      if (slot === 'dinner') return d.kind === 'cook' ? 'cook' : d.kind === 'leftover' ? 'left' : d.kind === 'empty' ? 'empty' : 'off';
+                      const it = itemsFor(i, slot)[0];
+                      return !it ? 'empty' : it.kind === 'skip' ? 'empty' : /^Leftovers/.test(it.name) ? 'left' : it.kind === 'swap' ? 'changed' : 'planned';
+                    };
+                    return (
+                      <button key={d.date} type="button" aria-pressed={d.date === sel} className={`ds-day${d.date === sel ? ' on' : ''}${d.date === localToday() ? ' today' : ''}`} onClick={() => setSel(d.date)}>
+                        <span>{fmt(d.date, { weekday: 'narrow' })}</span>
+                        <strong>{fmt(d.date, { day: 'numeric' })}</strong>
+                        <span className="dots" aria-hidden="true">{SLOTS.map(({ slot }) => <i key={slot} className={dot(slot)} />)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {(() => {
+                  const i = Math.max(0, plan.days.findIndex((d) => d.date === sel));
+                  const d = plan.days[i];
+                  return (
+                    <div className="mday">
+                      <div className="mday-head">
+                        <strong>{d.date === localToday() ? 'Today' : fmt(d.date, { weekday: 'long' })}</strong>
+                        <a href={`#day-${d.date}`}>Everyone ›</a>
                       </div>
-                    ))}
-                  </li>
-                ))}
-              </ol>
+                      <DayTotal p={person(i)} />
+                      {SLOTS.filter((x) => x.slot !== 'dinner').map(({ slot, label }) => (
+                        <div key={slot} className="dayrow">
+                          <span className="slotname">{label}</span>
+                          <MealCell items={itemsFor(i, slot as Slot)} label={`${label} ${fmt(d.date, { weekday: 'long' })}`} onClick={() => setEditing({ date: d.date, slot: slot as Slot })} />
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
             )}
           </div>
 
-          {prep && prep.tasks.length > 0 && (
-            <section className="card prep">
-              <header><h2>Sunday prep</h2><span className="small">{prep.tasks.filter((t) => t.done).length} of {prep.tasks.length} done</span></header>
-              <ul>
-                {prep.tasks.map((t) => (
-                  <li key={t.id} className={t.done ? 'done' : ''}>
-                    <label><input type="checkbox" checked={t.done} onChange={(e) => tick(t.id, e.target.checked)} />{t.task}</label>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </>
       )}
       {choosing && (
@@ -403,6 +437,18 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
           <SlotEditor household={household} member={member} date={editing.date} slot={editing.slot}
             current={itemsFor(plan!.days.findIndex((d) => d.date === editing.date), editing.slot)}
             onChanged={reloadMeals} onClose={() => setEditing(null)} />
+        </Modal>
+      )}
+      {prepOpen && prep && (
+        <Modal title="Sunday prep" onClose={() => setPrepOpen(false)}>
+          <p className="small">{prep.tasks.filter((t) => t.done).length} of {prep.tasks.length} done. This list follows the dinners and meals planned for the week.</p>
+          <ul className="preplist">
+            {prep.tasks.map((t) => (
+              <li key={t.id} className={t.done ? 'done' : ''}>
+                <label><input type="checkbox" checked={t.done} onChange={(e) => tick(t.id, e.target.checked)} />{t.task}</label>
+              </li>
+            ))}
+          </ul>
         </Modal>
       )}
     </section>

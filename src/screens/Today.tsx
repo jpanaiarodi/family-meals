@@ -115,9 +115,12 @@ function PersonDay({ household, member, person, name, color, date, heading, meal
   );
 }
 
-export default function Today({ household, meId }: { household: Household; meId: number }) {
+export default function Today({ household, meId, date: start }: { household: Household; meId: number; date?: string }) {
   const wide = useWide();
-  const [date, setDate] = useState(localToday);
+  const [date, setDateState] = useState(start ?? localToday());
+  // Keep the address in step so Back and a refresh land on the same day
+  const setDate = (d: string) => { setDateState(d); history.replaceState(null, '', `#day-${d}`); };
+  useEffect(() => { if (start) setDateState(start); }, [start]);
   const [who, setWho] = useState(String(household.members.some((m) => m.id === meId) ? meId : household.members[0]?.id));
   const [data, setData] = useState<TodayData | null>(null);
   const [error, setError] = useState('');
@@ -134,6 +137,7 @@ export default function Today({ household, meId }: { household: Household; meId:
   const shown = [...household.members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).filter((m) => wide || String(m.id) === who);
   return (
     <section className={wide ? 'widepage' : 'narrow'}>
+      <a href="#plan" className="back">‹ Week</a>
       <div className="weekbar">
         <button className="iconbtn" aria-label="Previous day" onClick={() => setDate(shiftWeek(date, -1))}><Icon name="left" /></button>
         <div>
