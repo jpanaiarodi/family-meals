@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { GOALS, type Goal, type Household, type Member, type MemberPatch } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../icons';
+import { Modal } from '../components/Modal';
 
 function GoalPicker({ value, onChange }: { value: Goal[]; onChange: (g: Goal[]) => void }) {
   const toggle = (g: Goal) => onChange(value.includes(g) ? value.filter((x) => x !== g) : [...value, g]);
@@ -45,6 +46,8 @@ function TargetInput({ label, unit, value, onSave }: {
 
 function MemberCard({ m, onSaved }: { m: Member; onSaved: () => void }) {
   const [status, setStatus] = useState('');
+  const [safeOpen, setSafeOpen] = useState(false);
+  const [fallOpen, setFallOpen] = useState(false);
   const save = async (patch: MemberPatch) => {
     setStatus('Saving…');
     try { await api.patchMember(m.id, patch); setStatus('Saved'); onSaved(); }
@@ -80,15 +83,43 @@ function MemberCard({ m, onSaved }: { m: Member; onSaved: () => void }) {
         <p className="small">Avoids: {m.avoids.map((a) => (a.swap_note ? `${a.tag} (swap: ${a.swap_note})` : a.tag)).join(' · ')}</p>
       )}
       {(m.kind === 'child' || m.safe_foods.length > 0) && (
-        <ChipList label="Safe foods" items={m.safe_foods} placeholder="e.g. grilled cheese" onSave={(safe_foods) => save({ safe_foods })} />
+        <>
+          <div className="label">Safe foods</div>
+          <div className="chips">
+            {m.safe_foods.slice(0, SHOW).map((f) => <span key={f} className="chip peach">{f}</span>)}
+            <button type="button" className="chip pickchip addchip" onClick={() => setSafeOpen(true)}>
+              {m.safe_foods.length > SHOW ? `+${m.safe_foods.length - SHOW} more · Edit` : m.safe_foods.length ? 'Edit' : '+ Add safe foods'}
+            </button>
+          </div>
+          {safeOpen && (
+            <Modal title={`${m.name}'s safe foods`} onClose={() => setSafeOpen(false)}>
+              <p className="small">Foods {m.name} reliably eats. The planner checks these when it builds {m.name}'s plate.</p>
+              <ChipList label="Safe foods" items={m.safe_foods} placeholder="e.g. grilled cheese" onSave={(safe_foods) => save({ safe_foods })} />
+            </Modal>
+          )}
+        </>
       )}
       {(m.kind === 'child' || m.fallbacks.length > 0) && (
-        <ChipList label="Fallbacks, in order" ordered items={m.fallbacks} placeholder="e.g. PB&J" onSave={(fallbacks) => save({ fallbacks })} />
+        <>
+          <div className="label">Fallbacks</div>
+          <p className="fallline">
+            {m.fallbacks.length ? m.fallbacks.slice(0, 3).join(' → ') + (m.fallbacks.length > 3 ? ` → +${m.fallbacks.length - 3} more` : '') : 'None yet.'}
+            {' '}<button type="button" className="chip pickchip addchip" onClick={() => setFallOpen(true)}>Edit</button>
+          </p>
+          {fallOpen && (
+            <Modal title={`${m.name}'s fallbacks`} onClose={() => setFallOpen(false)}>
+              <p className="small">Backup plates if dinner flops, offered in this order. Use ↑ to move one earlier.</p>
+              <ChipList label="Fallbacks, in order" ordered items={m.fallbacks} placeholder="e.g. PB&J" onSave={(fallbacks) => save({ fallbacks })} />
+            </Modal>
+          )}
+        </>
       )}
       {m.kind === 'child' && <a href="#school-lunch" className="pill linkpill">School lunch menu ›</a>}
     </article>
   );
 }
+
+const SHOW = 5; // safe foods shown on the card before "+N more"
 
 /** Chips you can remove with × and add to by typing. `ordered` shows them as a numbered "try this, then this" list. */
 function ChipList({ label, items, placeholder, ordered, onSave }: {

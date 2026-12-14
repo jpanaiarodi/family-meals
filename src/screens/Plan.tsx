@@ -7,6 +7,18 @@ import { fmtDate, openingWeek, shiftWeek, localToday } from '../week';
 
 const fmt = fmtDate;
 
+/** "This week", "Next week", "Last week", or the dates for anything further out. */
+function weekName(weekOf?: string) {
+  if (!weekOf) return 'This week';
+  const today = localToday();
+  const diff = (w: string) => Math.round((Date.parse(w) - Date.parse(weekOf)) / 864e5);
+  const into = diff(today); // days from that Sunday to today
+  if (into >= 0 && into <= 6) return 'This week';
+  if (into >= -7 && into < 0) return 'Next week';
+  if (into >= 7 && into <= 13) return 'Last week';
+  return `${fmtDate(weekOf, { month: 'short', day: 'numeric' })} – ${fmtDate(shiftWeek(weekOf, 6), { month: 'short', day: 'numeric' })}`;
+}
+
 export default function Plan({ household }: { household: Household }) {
   const [week, setWeek] = useState<string>(openingWeek);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
@@ -55,7 +67,7 @@ export default function Plan({ household }: { household: Household }) {
         <button className="iconbtn" aria-label="Previous week" onClick={() => plan && setWeek(shiftWeek(plan.week_of, -7))}><Icon name="left" /></button>
         <div>
           <div className="eyebrow">{plan ? `Week of ${fmt(plan.week_of, { month: 'short', day: 'numeric' })}` : ' '}</div>
-          <h1>This week's dinners</h1>
+          <h1>{weekName(plan?.week_of)}</h1>
         </div>
         <button className="iconbtn" aria-label="Next week" onClick={() => plan && setWeek(shiftWeek(plan.week_of, 7))}><Icon name="right" /></button>
       </div>

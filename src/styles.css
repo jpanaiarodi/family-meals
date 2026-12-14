@@ -421,3 +421,17 @@ h1 { letter-spacing: -.01em; }
 .modal .card.form > .row.actions:last-child { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 1; margin: 12px -20px calc(-20px - env(safe-area-inset-bottom));
   padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
 .pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Plan: each person's plate note on its own soft strip, with room between */
+.plates { gap: 6px; margin-top: 10px; }
+.plates li { background: #F4F2EC; border-radius: 8px; padding: 6px 8px; gap: 8px; color: var(--muted); line-height: 16px; }
+.daycard.past .plates li { background: transparent; }
+.plates .dot { width: 18px; height: 18px; font-size: 10px; margin-top: -1px; }
+
+/* Family: cards line up at the same height */
+.members { align-items: stretch; }
+.members > article { display: flex; flex-direction: column; }
+.members > article > a.linkpill { margin-top: auto; align-self: flex-start; }
+
+.editchips li.chip { max-width: 100%; white-space: normal; }
+.fallline { margin: 0; font-size: 13px; color: var(--body); line-height: 30px; }
