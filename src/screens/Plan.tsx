@@ -223,7 +223,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
           {!planned && <div className="card dashed muted">No dinners planned yet. <strong>Plan dinners</strong> picks them from your rotation using your house rules, writes the Sunday prep list and updates the shopping list.</div>}
 
           <div className="weekhead">
-            <PersonSwitch members={household.members} value={who} onChange={setWho} meId={meId} />
+            {width >= 900 && <PersonSwitch members={household.members} value={who} onChange={setWho} meId={meId} />}
             <span className="small">{width >= 900 ? "Tap any square to change it, or a day for everyone's meals." : "Tap a dinner or a meal to change it."}</span>
           </div>
           <div className="weekwrap" ref={wrapRef}>
@@ -273,7 +273,10 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                   })}
                 </ul>
 
-                <h3 className="label">{who === meId ? 'Your meals' : `${member?.name}'s meals`}</h3>
+                <div className="mealshead-m">
+                  <h3 className="label">{who === meId ? 'Your meals' : `${member?.name}'s meals`}</h3>
+                  <PersonSwitch members={household.members} value={who} onChange={setWho} meId={meId} />
+                </div>
                 <div className="daystrip" role="group" aria-label="Day">
                   {plan.days.map((d, i) => {
                     const dot = (slot: Slot | 'dinner') => {

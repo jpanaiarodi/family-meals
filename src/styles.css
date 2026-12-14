@@ -720,3 +720,9 @@ a.pill { text-decoration: none; }
 .preplist li label { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid #EFECE4; font-size: 15px; cursor: pointer; }
 .preplist li label input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--green); }
 .preplist li.done label { color: #8A918C; text-decoration: line-through; }
+
+/* Phone week: whose meals sits with the meals it switches */
+.mealshead-m { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mealshead-m h3.label { margin: 0; }
+.mealshead-m .personswitch .avatar { min-height: 32px; padding: 2px 10px 2px 2px; font-size: 12px; }
+.mealshead-m .personswitch .dot.big { width: 26px; height: 26px; font-size: 12px; }
