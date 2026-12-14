@@ -84,7 +84,7 @@ export default function Plan({ household }: { household: Household }) {
                       : d.kind === 'leftover' ? `Leftovers: ${d.title}`
                       : <a href={`#recipe-${d.date}`} className="dishlink">{d.title}</a>}
                   </div>
-                  {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal} · <a href={`#recipe-${d.date}`}>Recipe ›</a></div>}
+                  {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
                   {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
                   {d.plates.length > 0 && (
                     <ul className="plates">
@@ -99,9 +99,13 @@ export default function Plan({ household }: { household: Household }) {
                   {d.cook_twice && <span className="chip green small">Cook 2×</span>}
                   {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
                   {d.kind === 'cook' && (
-                    <button type="button" className="swap" onClick={() => swap(d)} disabled={!!busy} aria-label={`Swap ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
-                      {busy === d.date ? '…' : '↻ Swap'}
-                    </button>
+                    <div className="dayactions">
+                      <a href={`#recipe-${d.date}`} className="recipebtn" title="Recipe" aria-label={`Recipe: ${d.title}`}><Icon name="recipe" size={16} /><span className="lbl">Recipe</span></a>
+                      <button type="button" className="swap" onClick={() => swap(d)} disabled={!!busy}
+                        title="Swap for a different dinner" aria-label={`Swap ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
+                        {busy === d.date ? '…' : <Icon name="swap" size={16} />}
+                      </button>
+                    </div>
                   )}
                 </div>
               </li>

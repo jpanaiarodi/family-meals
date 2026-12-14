@@ -343,3 +343,33 @@ h1 { letter-spacing: -.01em; }
 .pill:not(.on):hover, .swap:hover, .iconbtn:hover { border-color: var(--green); }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .prep li { break-inside: avoid; display: inline-block; width: 100%; }
+
+/* Plan card buttons: Recipe (icon + word) and an icon-only Swap */
+.plates { gap: 7px; }
+.plates li { align-items: flex-start; line-height: 16px; }
+.plates .dot { margin-top: -1px; flex-shrink: 0; }
+.dayactions { display: flex; align-items: center; gap: 6px; }
+.recipebtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  background: var(--green-bg); color: var(--green-ink); font-weight: 700; font-size: 12px; text-decoration: none; white-space: nowrap;
+  transition: background .12s; }
+.recipebtn:hover { background: #D3E7DA; }
+.swap { width: 36px; min-width: 36px; padding: 0; display: inline-grid; place-items: center; }
+@media (min-width: 900px) {
+  .dayside { flex-wrap: wrap; gap: 8px; }
+  .dayactions { width: 100%; }
+  .dayactions .recipebtn { flex: 1; justify-content: center; }
+}
+
+/* Buttons get their own row under the card on phones; narrow desktop cards show icons only */
+.daycard { container-type: inline-size; }
+.daycard .title { overflow-wrap: break-word; }
+@media (max-width: 899px) {
+  .daycard { flex-wrap: wrap; }
+  .dayside { flex-basis: 100%; flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; padding-left: 50px; }
+  .dayside .chip { margin-right: auto; }
+}
+@container (max-width: 150px) {
+  .recipebtn { padding: 0; width: 36px; justify-content: center; flex: none !important; }
+  .recipebtn .lbl { display: none; }
+  .dayactions { justify-content: space-between; }
+}
