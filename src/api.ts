@@ -1,4 +1,4 @@
-import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind } from '../shared/types';
+import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind, BrickKind } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -35,7 +35,7 @@ const httpApi = {
   editPersonal: (id: number, p: PersonalInput) => call<{ ok: true }>(`/personal/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
   removePersonal: (id: number) => call<{ ok: true }>(`/personal/${id}`, { method: 'DELETE' }),
   generatePlan: (week: string) => call<{ ok: true }>('/plan/generate', { method: 'POST', body: JSON.stringify({ week }) }),
-  setDay: (date: string, choice: { core_meal_id: number } | { off: OffKind } | { leftovers: true } | { big_batch: boolean }) =>
+  setDay: (date: string, choice: { core_meal_id: number; bricks?: Partial<Record<BrickKind, number>> } | { off: OffKind } | { leftovers: true } | { big_batch: boolean }) =>
     call<{ ok: true }>('/plan/day', { method: 'POST', body: JSON.stringify({ date, ...choice }) }),
   saveSettings: (s: Partial<HouseholdSettings>) => call<{ ok: true }>('/household', { method: 'PATCH', body: JSON.stringify(s) }),
   editPlate: (date: string, member_id: number, note: string) =>
@@ -57,6 +57,7 @@ const httpApi = {
     call<{ ok: true }>(`/nutrition/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   setPantry: (ingredientId: number, status: PantryStatus | null, use_soon = false) =>
     call<{ ok: true }>(`/pantry/${ingredientId}`, { method: 'PUT', body: JSON.stringify({ status, use_soon }) }),
+  linkRecipe: (remixId: number, source_url: string) => call<{ ok: true }>(`/recipes/${remixId}`, { method: 'PATCH', body: JSON.stringify({ source_url }) }),
   saveRecipe: (remixId: number, steps: EditableStep[] | null) => call<{ ok: true }>(`/recipes/${remixId}`, { method: 'PUT', body: JSON.stringify({ steps }) }),
   rate: (body: { remix_id: number; date: string; member_id: number; thumbs?: 1 | -1 | null; ate_it?: boolean }) =>
     call<{ ok: true; retired: boolean }>('/ratings', { method: 'POST', body: JSON.stringify(body) }),

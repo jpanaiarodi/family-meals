@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { OFF_NIGHTS, type CoreMeal, type Household, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
+import { OFF_NIGHTS, type BrickKind, type CoreMeal, type Household, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
 import { Modal } from '../components/Modal';
@@ -20,6 +20,8 @@ function weekName(weekOf?: string) {
 }
 
 const OFF_KINDS = Object.keys(OFF_NIGHTS) as OffKind[];
+const KINDS: BrickKind[] = ['protein', 'flavor', 'veg', 'carb'];
+const KIND_LABEL: Record<BrickKind, string> = { protein: 'Protein', flavor: 'Flavor', veg: 'Veg', carb: 'Carb' };
 
 /** Week settings: how many dinners, big-batch nights, weeknight time limit, what other nights are. */
 function SettingsForm({ household, onSaved, onCancel }: { household: Household; onSaved: () => void; onCancel: () => void }) {
@@ -70,6 +72,11 @@ function SettingsForm({ household, onSaved, onCancel }: { household: Household; 
   );
 }
 
+/** The top of a day card: a link to the recipe on cook nights, plain otherwise. */
+function DayMain({ href, label, children }: { href?: string; label?: string; children: React.ReactNode }) {
+  return href ? <a href={href} className="daymain link" aria-label={label}>{children}</a> : <div className="daymain">{children}</div>;
+}
+
 export default function Plan({ household, onSettingsSaved }: { household: Household; onSettingsSaved: () => void }) {
   const [week, setWeek] = useState<string>(openingWeek);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
@@ -79,6 +86,7 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<PlanDay | null>(null); // day whose "Choose a dinner" is open
   const [dinners, setDinners] = useState<CoreMeal[] | null>(null);
+  const [version, setVersion] = useState<{ meal: number; bricks: Partial<Record<BrickKind, number>> } | null>(null); // dinner being set up in the pop-up
   const [settings, setSettings] = useState<'edit' | 'saved' | null>(null);
 
   const load = (w: string) =>
@@ -99,8 +107,8 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
     setChoosing(d);
     if (!dinners) api.meals().then(setDinners).catch(() => setError('Could not load your dinners'));
   };
-  const choose = (d: PlanDay, c: { core_meal_id: number } | { off: OffKind } | { leftovers: true } | { big_batch: boolean } | 'surprise') => {
-    setChoosing(null);
+  const choose = (d: PlanDay, c: { core_meal_id: number; bricks?: Partial<Record<BrickKind, number>> } | { off: OffKind } | { leftovers: true } | { big_batch: boolean } | 'surprise') => {
+    setChoosing(null); setVersion(null);
     run(d.date, () => (c === 'surprise' ? api.swapDay(d.date) : api.setDay(d.date, c)));
   };
   const tick = async (id: number, done: boolean) => {
@@ -149,6 +157,7 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
           <ol className="week">
             {plan.days.map((d) => (
               <li key={d.date} className={`daycard ${d.kind}${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`} aria-current={d.date === localToday() ? 'date' : undefined}>
+                <DayMain href={d.kind === 'cook' ? `#recipe-${d.date}` : undefined} label={d.kind === 'cook' ? `Recipe: ${d.title}` : undefined}>
                 <div className="date">
                   <span>{d.date === localToday() ? 'TODAY' : fmt(d.date, { weekday: 'short' }).toUpperCase()}</span>
                   <strong>{fmt(d.date, { day: 'numeric' })}</strong>
@@ -158,12 +167,13 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
                     {d.kind === 'empty' ? <span className="muted">Nothing planned</span>
                       : d.kind === 'free' || d.kind === 'out' ? <span className="offname">{OFF_NIGHTS[d.off ?? 'fend'].emoji} {OFF_NIGHTS[d.off ?? 'fend'].label}</span>
                       : d.kind === 'leftover' ? `Leftovers: ${d.title}`
-                      : <a href={`#recipe-${d.date}`} className="dishlink">{d.title}</a>}
+                      : d.title}
                   </div>
                   {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
                   {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
                   {(d.kind === 'free' || d.kind === 'out') && <div className="sub">{OFF_NIGHTS[d.off ?? 'fend'].note}</div>}
                 </div>
+                </DayMain>
                 <div className="dayside">
                   {d.cook_twice && <span className="chip green small">Big batch</span>}
                   {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
@@ -200,7 +210,7 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
         </>
       )}
       {choosing && (
-        <Modal title={`${fmt(choosing.date, { weekday: 'long', month: 'short', day: 'numeric' })}: what's for dinner?`} onClose={() => setChoosing(null)} wide>
+        <Modal title={`${fmt(choosing.date, { weekday: 'long', month: 'short', day: 'numeric' })}: what's for dinner?`} onClose={() => { setChoosing(null); setVersion(null); }} wide>
           {choosing.kind === 'cook' && (
             <label className="batchtoggle">
               <input type="checkbox" role="switch" checked={choosing.cook_twice} onChange={(e) => choose(choosing, { big_batch: e.target.checked })} />
@@ -237,18 +247,37 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
           <div className="label">Cook</div>
           {!dinners ? <p className="muted">Loading…</p> : (
             <ul className="pickgrid">
-              {dinners.map((m) => (
-                <li key={m.id}>
-                  <button type="button" className={`pickbtn${choosing.kind === 'cook' && choosing.core_meal === m.name ? ' current' : ''}`}
-                    onClick={() => choose(choosing, { core_meal_id: m.id })}>
-                    <strong>{m.name}</strong>
-                    <span className="small">{[m.minutes != null && `${m.minutes} min`, m.favorite && 'Favorite', choosing.kind === 'cook' && choosing.core_meal === m.name && 'On the plan now'].filter(Boolean).join(' · ')}</span>
-                  </button>
-                </li>
-              ))}
+              {dinners.map((m) => {
+                const open = version?.meal === m.id;
+                const kinds = KINDS.filter((k) => m.bricks.filter((b) => b.kind === k).length > 1);
+                return (
+                  <li key={m.id} className={open ? 'open' : ''}>
+                    <button type="button" className={`pickbtn${choosing.kind === 'cook' && choosing.core_meal === m.name ? ' current' : ''}${open ? ' expanded' : ''}`}
+                      aria-expanded={open} onClick={() => setVersion(open ? null : { meal: m.id, bricks: {} })}>
+                      <strong>{m.name}</strong>
+                      <span className="small">{[m.minutes != null && `${m.minutes} min`, m.favorite && 'Favorite', choosing.kind === 'cook' && choosing.core_meal === m.name && 'On the plan now'].filter(Boolean).join(' · ')}</span>
+                    </button>
+                    {open && (
+                      <div className="versionpick">
+                        {kinds.map((k) => (
+                          <label key={k} className="field">{KIND_LABEL[k]}
+                            <select value={version.bricks[k] ?? ''} onChange={(e) => setVersion({ meal: m.id, bricks: { ...version.bricks, [k]: e.target.value ? Number(e.target.value) : undefined } })}>
+                              <option value="">🎲 Surprise me</option>
+                              {m.bricks.filter((b) => b.kind === k).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                        <button type="button" className="pill on" onClick={() => choose(choosing, { core_meal_id: m.id, bricks: version.bricks })}>
+                          Cook this {fmt(choosing.date, { weekday: 'long' })}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <p className="small">The app picks the swaps (protein, veg, flavor) by your usual rules.</p>
+          <p className="small">Tap a dinner to choose its version. Anything left on 🎲 Surprise me is picked by your usual rules.</p>
         </Modal>
       )}
       {settings && (

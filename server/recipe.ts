@@ -47,12 +47,12 @@ function batchNote(leftovers: number, lunch?: { lunches: number; who: string[] }
 export async function buildRecipe(env: Env, hid: number, date: string): Promise<Recipe> {
   const db = env.DB;
   const day = await db.prepare(
-    `SELECT p.id, p.kind, p.cook_twice, (SELECT COUNT(*) FROM plan_days lo WHERE lo.leftover_of = p.id) AS leftovers, r.id AS remix_id, r.title, r.steps, r.core_meal_id,
+    `SELECT p.id, p.kind, p.cook_twice, (SELECT COUNT(*) FROM plan_days lo WHERE lo.leftover_of = p.id) AS leftovers, r.id AS remix_id, r.source_url, c.source_url AS meal_source_url, r.title, r.steps, r.core_meal_id,
             r.protein_id, r.veg_id, r.flavor_id, r.carb_id, c.name AS core_meal, c.minutes
        FROM plan_days p JOIN remixes r ON r.id = p.remix_id JOIN core_meals c ON c.id = r.core_meal_id
       WHERE p.household_id = ? AND p.date = ?`,
   ).bind(hid, date).first<{
-    id: number; kind: string; cook_twice: number; leftovers: number; remix_id: number; title: string | null; steps: string | null; core_meal_id: number;
+    id: number; kind: string; cook_twice: number; leftovers: number; remix_id: number; source_url: string | null; meal_source_url: string | null; title: string | null; steps: string | null; core_meal_id: number;
     protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null; core_meal: string; minutes: number | null;
   }>();
   if (!day) throw new RecipeError('No dinner planned that night');
@@ -148,7 +148,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
 
   return {
     date, remix_id: day.remix_id, title: day.title ?? day.core_meal, core_meal: day.core_meal, minutes: day.minutes,
-    cook_twice: !!day.cook_twice, custom, ingredients, steps,
+    cook_twice: !!day.cook_twice, custom, ingredients, steps, source_url: day.source_url, meal_source_url: day.meal_source_url,
     plates: plateMacros(people, plates.results as { member_id: number; note: string | null; portion: number }[], ingRows),
     batch_note: batchNote(day.leftovers, day.cook_twice ? lunch : undefined),
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])

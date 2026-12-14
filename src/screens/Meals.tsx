@@ -103,6 +103,7 @@ function Dinners() {
           {editing ? form(current) : (
             <div className="bricks">
               <p className="small">{[current.minutes && `${current.minutes} min`, current.favorite && 'Favorite', current.good_cook_twice && 'Good for cook-twice'].filter(Boolean).join(' · ')}</p>
+              {current.source_url && <p className="recipelink"><a href={current.source_url} target="_blank" rel="noopener noreferrer">🔗 Recipe link ↗</a></p>}
               {KINDS.map(({ kind, label }) => {
                 const bs = current.bricks.filter((b) => b.kind === kind);
                 return bs.length ? (

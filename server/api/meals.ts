@@ -1,14 +1,14 @@
 import { json, type Data, type Env } from '../env';
 import type { Brick, BrickKind, CoreMeal } from '../../shared/types';
-import { Invalid, text } from '../validate';
+import { Invalid, text, url } from '../validate';
 
-type MealRow = { id: number; slot_no: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number };
+type MealRow = { id: number; slot_no: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number; source_url: string | null };
 
 // GET /api/meals → the core rotation with each meal's swappable bricks and remixes
 export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data }) => {
   const hid = data.user.household_id;
   const [meals, bricks, remixes] = await env.DB.batch([
-    env.DB.prepare('SELECT id, slot_no, name, minutes, favorite, good_cook_twice FROM core_meals WHERE household_id = ? AND active = 1 ORDER BY slot_no').bind(hid),
+    env.DB.prepare('SELECT id, slot_no, name, minutes, favorite, good_cook_twice, source_url FROM core_meals WHERE household_id = ? AND active = 1 ORDER BY slot_no').bind(hid),
     env.DB.prepare(
       `SELECT cmb.core_meal_id, b.id, b.kind, b.name FROM core_meal_bricks cmb
          JOIN bricks b ON b.id = cmb.brick_id JOIN core_meals c ON c.id = cmb.core_meal_id
@@ -23,6 +23,7 @@ export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data
     ...m,
     favorite: !!m.favorite,
     good_cook_twice: !!m.good_cook_twice,
+    source_url: m.source_url,
     bricks: b.filter((x) => x.core_meal_id === m.id).map(({ id, kind, name }) => ({ id, kind, name })),
     remixes: r.filter((x) => x.core_meal_id === m.id).map(({ id, title, last_made, status, source }) => ({ id, title, last_made, status, source })),
   }));
@@ -42,7 +43,7 @@ export async function dinnerFields(env: Env, b: Record<string, unknown>) {
   const kinds = (await env.DB.prepare(`SELECT id, kind FROM bricks WHERE id IN (${ph})`).bind(...ids).all<{ id: number; kind: BrickKind }>()).results;
   if (kinds.length !== ids.length) throw new Invalid('One of those swaps no longer exists');
   if (!kinds.some((k) => k.kind === 'protein')) throw new Invalid('Pick at least one protein');
-  return { name, minutes, favorite: b.favorite ? 1 : 0, twice: b.good_cook_twice ? 1 : 0, ids, kinds };
+  return { name, minutes, favorite: b.favorite ? 1 : 0, twice: b.good_cook_twice ? 1 : 0, ids, kinds, source_url: url(b.source_url) };
 }
 
 /** A simple method for a new dinner: carb, protein, veg, flavor, serve. Edit it from any recipe. */
@@ -62,9 +63,9 @@ export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, dat
     const f = await dinnerFields(env, b);
     const hid = data.user.household_id;
     const row = await env.DB.prepare(
-      `INSERT INTO core_meals (household_id, slot_no, name, minutes, favorite, good_cook_twice)
-       VALUES (?, (SELECT COALESCE(MAX(slot_no), 0) + 1 FROM core_meals WHERE household_id = ?), ?, ?, ?, ?) RETURNING id`,
-    ).bind(hid, hid, f.name, f.minutes, f.favorite, f.twice).first<{ id: number }>();
+      `INSERT INTO core_meals (household_id, slot_no, name, minutes, favorite, good_cook_twice, source_url)
+       VALUES (?, (SELECT COALESCE(MAX(slot_no), 0) + 1 FROM core_meals WHERE household_id = ?), ?, ?, ?, ?, ?) RETURNING id`,
+    ).bind(hid, hid, f.name, f.minutes, f.favorite, f.twice, f.source_url).first<{ id: number }>();
     const id = row!.id;
     await env.DB.batch([
       ...f.ids.map((bid) => env.DB.prepare('INSERT INTO core_meal_bricks (core_meal_id, brick_id) VALUES (?, ?)').bind(id, bid)),

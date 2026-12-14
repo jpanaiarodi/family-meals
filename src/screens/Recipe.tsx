@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { EditableStep, Household, Recipe as RecipeT, RecipeStep } from '../../shared/types';
 import { api, ApiError } from '../api';
-import { Segmented } from '../components/Segmented';
 import { Timer } from '../components/Timer';
 import { Icon } from '../icons';
 import { fmtDate } from '../week';
@@ -110,6 +109,36 @@ function Editor({ recipe, onSaved, onCancel }: { recipe: RecipeT; onSaved: () =>
   );
 }
 
+/** The web recipe you cook from: this version's link, else the dinner's. */
+function RecipeLink({ recipe, onChanged }: { recipe: RecipeT; onChanged: () => void }) {
+  const link = recipe.source_url ?? recipe.meal_source_url;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [err, setErr] = useState('');
+  const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+  const save = async (v: string) => {
+    try { await api.linkRecipe(recipe.remix_id, v); setEditing(false); setErr(''); onChanged(); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save the link'); }
+  };
+  if (editing) return (
+    <form className="linkform" onSubmit={(e) => { e.preventDefault(); save(value); }}>
+      <label className="sr" htmlFor="recipe-link">Recipe link</label>
+      <input id="recipe-link" type="url" inputMode="url" value={value} maxLength={500} autoFocus onChange={(e) => setValue(e.target.value)} placeholder="Paste the recipe's web address" />
+      <button type="submit" className="pill on">Save</button>
+      {recipe.source_url && <button type="button" className="pill" onClick={() => save('')}>Remove</button>}
+      <button type="button" className="pill" onClick={() => setEditing(false)}>Cancel</button>
+      {err && <p className="error" role="alert">{err}</p>}
+      <p className="small">Saved for this version ({recipe.title}). For every version, add it when you edit the dinner on Meals.</p>
+    </form>
+  );
+  return (
+    <p className="recipelink">
+      {link ? <a href={link} target="_blank" rel="noopener noreferrer">🔗 Original recipe · {host(link)} ↗</a> : <span className="muted">No recipe link yet.</span>}
+      {' '}<button type="button" className="linkbtn" onClick={() => { setValue(recipe.source_url ?? ''); setEditing(true); }}>{link ? 'Change' : '+ Add a link'}</button>
+    </p>
+  );
+}
+
 /** Everyone's plate tonight: their note (editable) and their share of the numbers. */
 function Plates({ recipe, household, onChanged }: { recipe: RecipeT; household: Household; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
@@ -140,7 +169,9 @@ function Plates({ recipe, household, onChanged }: { recipe: RecipeT; household: 
                   <input aria-label={`${m?.name}'s plate`} value={notes[p.member_id] ?? ''} maxLength={200}
                     onChange={(e) => setNotes((n) => ({ ...n, [p.member_id]: e.target.value }))} />
                 ) : p.note && <span>{p.note}</span>}
-                {p.macros && (
+                {p.macros && !p.macros.kcal && !p.macros.protein && p.missing > 0 ? (
+                  <span className="small">No numbers yet: <a href="#nutrition">look up nutrition</a></span>
+                ) : p.macros && (
                   <span className="small macros">
                     {p.macros.protein} g protein · {p.macros.fiber} g fiber{kcal ? ` · ${p.macros.kcal} kcal` : ''}
                     {p.missing > 0 && ` (${p.missing} food${p.missing > 1 ? 's' : ''} not counted yet)`}
@@ -166,7 +197,6 @@ function Plates({ recipe, household, onChanged }: { recipe: RecipeT; household: 
 export default function Recipe({ date, household }: { date: string; household: Household }) {
   const [recipe, setRecipe] = useState<RecipeT | null>(null);
   const [error, setError] = useState('');
-  const [view, setView] = useState<'steps' | 'ingredients'>('steps');
   const [cooking, setCooking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
@@ -199,6 +229,7 @@ export default function Recipe({ date, household }: { date: string; household: H
             {recipe.custom && <span className="chip peach">Your version</span>}
           </div>
 
+          <RecipeLink recipe={recipe} onChanged={load} />
           {recipe.batch_note && <p className="small">{recipe.batch_note}. Amounts are scaled to match.</p>}
           {editing ? (
             <Editor recipe={recipe} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />
@@ -208,44 +239,36 @@ export default function Recipe({ date, household }: { date: string; household: H
                 <button type="button" className="pill on" onClick={() => setCooking(true)}>Start cook mode</button>
                 <button type="button" className="pill" onClick={() => setEditing(true)}>Edit steps</button>
               </div>
-              {!wide && <Segmented label="Recipe view" value={view} onChange={setView}
-                options={[{ id: 'steps', label: 'Steps' }, { id: 'ingredients', label: 'Ingredients' }] as const} />}
-
-              <div className={wide ? 'recipecols' : ''}>
-              {(wide || view === 'ingredients') && (
+              <div className={wide ? 'recipecols' : 'recipestack'}>
                 <aside>
-                {wide && <h2>Ingredients</h2>}
-                <ul className="card ingredients">
-                  {recipe.ingredients.map((i) => (
-                    <li key={i.name + i.unit}>
-                      <span className="grow"><span>{i.name}</span>{i.note && <span className="small">{i.note}</span>}</span>
-                      <strong>{amount(i.qty, i.unit)}</strong>
-                    </li>
-                  ))}
-                  {recipe.ingredients.length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
-                </ul>
-                {wide && <Plates recipe={recipe} household={household} onChanged={load} />}
+                  <Plates recipe={recipe} household={household} onChanged={load} />
                 </aside>
-              )}
-              {(wide || view === 'steps') && (
                 <div>
-                {wide && <h2>Steps</h2>}
-                <ol className="steps">
-                  {recipe.steps.map((s, n) => (
-                    <li key={n} className="card">
-                      <span className="stepnum" aria-hidden="true">{n + 1}</span>
-                      <div className="grow">
-                        <div className="steptop"><strong>{s.title}</strong>{s.timer_min ? <Timer minutes={s.timer_min} /> : null}</div>
-                        <p>{s.text}</p>
-                        <Callouts step={s} household={household} />
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                  <h2>Ingredients</h2>
+                  <ul className="card ingredients">
+                    {recipe.ingredients.map((i) => (
+                      <li key={i.name + i.unit}>
+                        <span className="grow"><span>{i.name}</span>{i.note && <span className="small">{i.note}</span>}</span>
+                        <strong>{amount(i.qty, i.unit)}</strong>
+                      </li>
+                    ))}
+                    {recipe.ingredients.length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
+                  </ul>
+                  <h2>Steps</h2>
+                  <ol className="steps">
+                    {recipe.steps.map((s, n) => (
+                      <li key={n} className="card">
+                        <span className="stepnum" aria-hidden="true">{n + 1}</span>
+                        <div className="grow">
+                          <div className="steptop"><strong>{s.title}</strong>{s.timer_min ? <Timer minutes={s.timer_min} /> : null}</div>
+                          <p>{s.text}</p>
+                          <Callouts step={s} household={household} />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-              )}
               </div>
-              {!wide && <Plates recipe={recipe} household={household} onChanged={load} />}
 
               <section className="card rating">
                 <h2>How was it?</h2>

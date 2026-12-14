@@ -10,6 +10,17 @@ export const text = (v: unknown, max: number, field: string) => {
   return s;
 };
 
+/** An http(s) link, or null for none. */
+export const url = (v: unknown): string | null => {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || v.length > 500) throw new Invalid('Link: up to 500 characters');
+  const s = v.trim();
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { throw new Invalid('That doesn\'t look like a web link'); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:' || !u.hostname.includes('.')) throw new Invalid('That doesn\'t look like a web link');
+  return u.toString();
+};
+
 export async function ingredientLines(env: Env, v: unknown, required: boolean): Promise<IngredientLine[]> {
   if (!Array.isArray(v) || v.length > 40) throw new Invalid('ingredients must be a list (up to 40)');
   const lines: IngredientLine[] = [];

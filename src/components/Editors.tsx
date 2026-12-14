@@ -108,6 +108,7 @@ export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, 
 }) {
   const [name, setName] = useState(meal?.name ?? '');
   const [minutes, setMinutes] = useState(meal?.minutes?.toString() ?? '');
+  const [link, setLink] = useState(meal?.source_url ?? '');
   const [favorite, setFavorite] = useState(meal?.favorite ?? false);
   const [twice, setTwice] = useState(meal?.good_cook_twice ?? false);
   const [picked, setPicked] = useState<number[]>(meal?.bricks.map((b) => b.id) ?? []);
@@ -115,13 +116,14 @@ export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, 
   const [err, setErr] = useState('');
   const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const save = async () => {
-    const body = { name, minutes: minutes ? Number(minutes) : null, favorite, good_cook_twice: twice, brick_ids: picked };
+    const body = { name, minutes: minutes ? Number(minutes) : null, favorite, good_cook_twice: twice, brick_ids: picked, source_url: link.trim() || null };
     try { if (meal) await api.editDinner(meal.id, body); else await api.addDinner(body); onSaved(); } catch (e) { setErr(errText(e)); }
   };
   return (
     <div className="card form">
       <h2>{meal ? `Edit ${meal.name}` : 'New dinner'}</h2>
       <label className="field">Name<input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Stir-fry night" /></label>
+      <label className="field">Recipe link (optional)<input type="url" inputMode="url" value={link} maxLength={500} onChange={(e) => setLink(e.target.value)} placeholder="Paste the web address of the recipe you use" /></label>
       <div className="row">
         <label className="field mins">Minutes<input type="number" inputMode="numeric" min={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
         <label className="check"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />Favorite (can run long on weeknights)</label>

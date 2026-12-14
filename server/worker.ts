@@ -20,7 +20,7 @@ import { onRequestPost as setDay } from './api/plan/day';
 import { onRequestPatch as editPlate } from './api/plan/plate';
 import { onRequestGet as prep } from './api/prep';
 import { onRequestGet as recipe } from './api/recipe';
-import { onRequestPut as putRecipe } from './api/recipes/[id]';
+import { onRequestPut as putRecipe, onRequestPatch as linkRecipe } from './api/recipes/[id]';
 import { onRequestPost as rate } from './api/ratings';
 import { onRequestGet as pantry } from './api/pantry';
 import { onRequestPut as putPantry } from './api/pantry/[id]';
@@ -66,6 +66,7 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['GET', /^\/api\/prep$/, prep, []],
   ['GET', /^\/api\/recipe$/, recipe, []],
   ['PUT', /^\/api\/recipes\/(\d+)$/, putRecipe, ['id']],
+  ['PATCH', /^\/api\/recipes\/(\d+)$/, linkRecipe, ['id']],
   ['POST', /^\/api\/ratings$/, rate, []],
   ['GET', /^\/api\/pantry$/, pantry, []],
   ['PUT', /^\/api\/pantry\/(\d+)$/, putPantry, ['id']],

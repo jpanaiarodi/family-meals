@@ -98,6 +98,7 @@ export interface CoreMeal {
   minutes: number | null;
   favorite: boolean;
   good_cook_twice: boolean;
+  source_url: string | null;
   bricks: Brick[];
   remixes: { id: number; title: string | null; last_made: string | null; status: 'draft' | 'approved' | 'retired'; source: 'mine' | 'import' | 'ai' }[];
 }
@@ -150,6 +151,8 @@ export interface Recipe {
   minutes: number | null;
   cook_twice: boolean;
   custom: boolean;          // your own version of the steps
+  source_url: string | null;      // this version's link
+  meal_source_url: string | null; // the dinner's link (used when the version has none)
   batch_note: string | null; // what a cook-twice batch covers
   plates: { member_id: number; note: string; macros: Macros | null; missing: number }[]; // each person's plate tonight (macros null = no numbers for them)
   ingredients: { name: string; qty: number; unit: string; note: string | null }[];
@@ -204,7 +207,7 @@ export interface TodayData { date: string; people: TodayPerson[]; missing_data: 
 // ───────── Editing meals ─────────
 export interface IngredientLine { ingredient_id: number; qty: number; unit: string; name?: string }
 export interface BrickFull extends Brick { ingredients: IngredientLine[]; step: EditableStep | null }
-export interface DinnerInput { name: string; minutes: number | null; favorite: boolean; good_cook_twice: boolean; brick_ids: number[] }
+export interface DinnerInput { name: string; minutes: number | null; favorite: boolean; good_cook_twice: boolean; brick_ids: number[]; source_url?: string | null }
 export interface BrickInput { kind: BrickKind; name: string; ingredients: IngredientLine[]; step: EditableStep }
 export interface PersonalInput {
   member_id: number; slot: Slot; name: string; note: string | null; days: 'daily' | 'weekdays' | 'weekends';

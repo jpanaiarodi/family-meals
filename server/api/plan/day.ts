@@ -2,12 +2,12 @@ import { json, type Data, type Env } from '../../env';
 import { planWeek, type DayChoice } from '../../plan-builder';
 import { isOffKind } from '../../../shared/types';
 
-// POST /api/plan/day { date, core_meal_id } → cook that dinner that day
+// POST /api/plan/day { date, core_meal_id, bricks? } → cook that dinner that day (bricks: { protein?: id, … } to choose the version)
 //                    { date, leftovers: true } → leftovers from the latest dinner earlier that week
 //                    { date, big_batch: true | false } → cook double (or not); off frees its leftover nights
 //                    { date, off: 'out' | 'order' | 'fridge' | 'fend' } → not cooking
 export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, data, request }) => {
-  const body = (await request.json().catch(() => ({}))) as { date?: unknown; core_meal_id?: unknown; off?: unknown; leftovers?: unknown; big_batch?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { date?: unknown; core_meal_id?: unknown; bricks?: unknown; off?: unknown; leftovers?: unknown; big_batch?: unknown };
   if (typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: 'date required' }, 400);
   const hid = data.user.household_id;
   let choice: DayChoice;
@@ -20,7 +20,14 @@ export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, dat
     const id = Number(body.core_meal_id);
     const ok = Number.isInteger(id) && await env.DB.prepare('SELECT 1 FROM core_meals WHERE id = ? AND household_id = ? AND active = 1').bind(id, hid).first();
     if (!ok) return json({ error: 'Pick one of your dinners' }, 400);
-    choice = { pick: id };
+    const bricks: DayChoice['bricks'] = {};
+    if (body.bricks && typeof body.bricks === 'object') {
+      for (const k of ['protein', 'veg', 'flavor', 'carb'] as const) {
+        const v = (body.bricks as Record<string, unknown>)[k];
+        if (v != null) { if (!Number.isInteger(v)) return json({ error: 'Bad swap' }, 400); bricks[k] = v as number; }
+      }
+    }
+    choice = { pick: id, bricks };
   }
   try {
     await planWeek(env, hid, body.date, body.date, choice);

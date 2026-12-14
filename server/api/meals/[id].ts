@@ -13,7 +13,7 @@ export const onRequestPatch: PagesFunction<Env, 'id', Data> = async ({ env, data
   try {
     const f = await dinnerFields(env, b);
     await env.DB.batch([
-      env.DB.prepare('UPDATE core_meals SET name = ?, minutes = ?, favorite = ?, good_cook_twice = ? WHERE id = ?').bind(f.name, f.minutes, f.favorite, f.twice, id),
+      env.DB.prepare('UPDATE core_meals SET name = ?, minutes = ?, favorite = ?, good_cook_twice = ?, source_url = ? WHERE id = ?').bind(f.name, f.minutes, f.favorite, f.twice, f.source_url, id),
       env.DB.prepare('DELETE FROM core_meal_bricks WHERE core_meal_id = ?').bind(id),
       ...f.ids.map((bid) => env.DB.prepare('INSERT INTO core_meal_bricks (core_meal_id, brick_id) VALUES (?, ?)').bind(id, bid)),
     ]);

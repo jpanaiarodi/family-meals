@@ -96,7 +96,7 @@ type Existing = { id: number; date: string; kind: string; cook_twice: number; le
   protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
 
 /** For one day: cook a dinner you picked (pick = core meal id), have leftovers, or a night off of some kind. */
-export interface DayChoice { pick?: number; off?: OffKind; leftovers?: boolean; batch?: boolean }
+export interface DayChoice { pick?: number; bricks?: Partial<Record<BrickKind, number>>; off?: OffKind; leftovers?: boolean; batch?: boolean }
 
 /**
  * Plan a whole week, or (with onlyDate) change one day and keep the rest:
@@ -173,12 +173,16 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
   for (const i of order) {
     if (choice?.pick != null) {
       // Your pick: that dinner, with swaps chosen by the usual rules (or its first swaps if nothing fits)
-      const meal = mealById.get(choice.pick);
-      if (!meal) throw new Error('Unknown dinner');
+      const full = mealById.get(choice.pick);
+      if (!full) throw new Error('Unknown dinner');
+      // Swaps you chose stay put; any left on "Surprise me" are picked by the usual rules
+      const forced = choice.bricks ?? {};
+      for (const [k, id] of Object.entries(forced)) if (id != null && !full.bricks.some((b) => b.kind === k && b.id === id)) throw new Error('That swap isn\'t part of this dinner');
+      const meal = { ...full, bricks: full.bricks.filter((b) => forced[b.kind] == null || forced[b.kind] === b.id) };
       const d = pickDinner([meal], {
         dayIndex: i, twice: layout[i].twice, usedMealIds: new Set(), usedVeg, recentCombos: ctx.recentCombos,
         daysSince: () => 999, schoolLunch: null, settings: { ...ctx.settings, weeknight_max_min: 1e9 }, rand, longUsed: false,
-        useSoon: ctx.useSoon, preferred: ctx.preferred,
+        useSoon: ctx.useSoon, preferred: Object.keys(forced).length ? undefined : ctx.preferred,
       });
       const bricks: PickedDinner['bricks'] = {};
       if (!d) for (const k of KINDS) { const b = meal.bricks.find((x) => x.kind === k); if (b) bricks[k] = b; }

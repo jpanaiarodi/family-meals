@@ -1,5 +1,6 @@
 import { json, type Data, type Env } from '../../env';
 import type { EditableStep } from '../../../shared/types';
+import { Invalid, url } from '../../validate';
 
 // PUT /api/recipes/:remixId { steps: [...] } saves your own version; { steps: null } goes back to the built one
 export const onRequestPut: PagesFunction<Env, 'id', Data> = async ({ env, data, params, request }) => {
@@ -26,5 +27,19 @@ export const onRequestPut: PagesFunction<Env, 'id', Data> = async ({ env, data, 
   }
   if (!steps.length) return json({ error: 'Every step was empty' }, 400);
   await env.DB.prepare('UPDATE remixes SET steps = ? WHERE id = ?').bind(JSON.stringify(steps), id).run();
+  return json({ ok: true });
+};
+
+// PATCH /api/recipes/:remixId { source_url } → link this version to the recipe you cook from ('' removes it)
+export const onRequestPatch: PagesFunction<Env, 'id', Data> = async ({ env, data, params, request }) => {
+  const id = Number(params.id);
+  const owned = await env.DB.prepare(
+    'SELECT r.id FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id WHERE r.id = ? AND c.household_id = ?',
+  ).bind(id, data.user.household_id).first();
+  if (!owned) return json({ error: 'Not found' }, 404);
+  const body = (await request.json().catch(() => ({}))) as { source_url?: unknown };
+  try {
+    await env.DB.prepare('UPDATE remixes SET source_url = ? WHERE id = ?').bind(url(body.source_url), id).run();
+  } catch (e) { if (e instanceof Invalid) return json({ error: e.message }, 400); throw e; }
   return json({ ok: true });
 };
