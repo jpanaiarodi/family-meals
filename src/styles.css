@@ -4,11 +4,11 @@
   --green: #2E7350; --green-ink: #1F5238; --green-bg: #E3EFE7;
   --orange-ink: #8A3A10; --orange-bg: #FBEADF; --peach: #FFF1E6; --peach-ink: #7A3410;
   --radius: 14px;
-  font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg);
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1, h2 { font-family: 'Bricolage Grotesque', Inter, sans-serif; margin: 0; }
+h1, h2 { font-family: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', Inter, sans-serif; margin: 0; }
 h1 { font-size: 28px; line-height: 34px; }
 h2 { font-size: 18px; }
 a { color: var(--green); }
@@ -35,7 +35,7 @@ button, input { font: inherit; color: inherit; }
     gap: 4px; padding: 24px 14px; border-top: 0; border-right: 1px solid var(--line); }
   .nav a { flex-direction: row; gap: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
   .nav a.on { background: var(--green-bg); }
-  .nav .brand { display: block; font: 700 20px 'Bricolage Grotesque', sans-serif; padding: 0 12px 16px; }
+  .nav .brand { display: block; font: 700 20px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; padding: 0 12px 16px; }
   .nav .who { display: block; margin-top: auto; padding: 12px; font-size: 12px; color: var(--muted); }
   .content { flex: 1; padding: 32px 40px; }
 }
@@ -61,7 +61,7 @@ button, input { font: inherit; color: inherit; }
 .daycard.empty { background: transparent; border-style: dashed; }
 .daycard .date { width: 38px; text-align: center; flex-shrink: 0; }
 .daycard .date span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
-.daycard .date strong { font: 700 18px 'Bricolage Grotesque', sans-serif; }
+.daycard .date strong { font: 700 18px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; }
 .daycard .body { flex: 1; min-width: 0; }
 .daycard .title { font-weight: 600; font-size: 15px; line-height: 20px; }
 .daycard .sub { font-size: 12px; color: var(--muted); }
@@ -111,7 +111,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
 /* Meals */
 .meal summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .meal summary::-webkit-details-marker { display: none; }
-.meal .num { width: 22px; font: 700 15px 'Bricolage Grotesque', sans-serif; color: var(--muted); }
+.meal .num { width: 22px; font: 700 15px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; color: var(--muted); }
 .meal .bricks { margin-top: 6px; }
 .slot header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .slot h2 { font-size: 16px; }
@@ -168,7 +168,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visibl
 .actions { margin: 12px 0 4px; }
 .steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .steps li { display: flex; gap: 12px; }
-.stepnum { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font: 700 14px 'Bricolage Grotesque', sans-serif; }
+.stepnum { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font: 700 14px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; }
 .steptop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .steps p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--body); }
 .callouts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -303,3 +303,43 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 @media (min-width: 1500px) {
   .list.masonry { columns: 3; }
 }
+
+
+/* ---------- Polish pass ---------- */
+:root { --shadow: 0 1px 2px rgba(24, 38, 30, .04), 0 2px 8px rgba(24, 38, 30, .04); }
+body { -webkit-font-smoothing: antialiased; }
+h1 { letter-spacing: -.01em; }
+.card { box-shadow: var(--shadow); }
+.card.dashed, .daycard.empty, .daycard.free { box-shadow: none; }
+
+/* Plan: today stands out, past days step back, leftovers are quieter */
+.daycard { box-shadow: var(--shadow); transition: opacity .15s; }
+.daycard.today { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), var(--shadow); }
+.daycard.today .date span { color: var(--green); }
+.daycard.past { opacity: .55; }
+.daycard.past:hover { opacity: 1; }
+.daycard.leftover { background: #FBF9F4; box-shadow: none; }
+.daycard .title a.dishlink:hover { color: var(--green); }
+
+/* Today: compact totals when no targets are set */
+.card.totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; font-size: 14px; color: var(--body); }
+.card.totals strong { font: 700 18px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; color: var(--ink); }
+.card.totals a { margin-left: auto; }
+/* Meal name gets the full width; the slot sits above it */
+.meal-today { flex-wrap: wrap; row-gap: 2px; }
+.meal-today .slotname { width: 100%; }
+.meal-today .grow { display: flex; flex-direction: column; gap: 2px; }
+
+/* Shop: amount stands out; on phones the store button only shows in the Store view */
+.items .qty { margin-left: 6px; font-weight: 700; color: var(--green-ink); font-size: .92em; white-space: nowrap; }
+.items li.done .qty { color: inherit; }
+@media (max-width: 699px) {
+  .items:not(.showstore) .storepick { display: none; }
+}
+
+/* Buttons feel pressable */
+.pill, .swap, .addextra, .iconbtn { transition: background .12s, border-color .12s, transform .06s; }
+.pill:active, .swap:active, .iconbtn:active { transform: scale(.97); }
+.pill:not(.on):hover, .swap:hover, .iconbtn:hover { border-color: var(--green); }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.prep li { break-inside: avoid; display: inline-block; width: 100%; }

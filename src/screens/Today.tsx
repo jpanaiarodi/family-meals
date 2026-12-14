@@ -40,7 +40,14 @@ function PersonDay({ person, name, color, date, heading, meals, foods, missing, 
   return (
     <div className="personday">
       {heading && <h2 className="personhead"><span className="dot big" style={{ background: color }} aria-hidden="true">{name[0]}</span>{name}</h2>}
-      {person.track_numbers ? (
+      {person.track_numbers && !(person.targets.protein || person.targets.fiber || person.targets.kcal) ? (
+        <div className="card totals">
+          <span><strong>{person.totals.protein} g</strong> protein</span>
+          <span><strong>{person.totals.fiber} g</strong> fiber</span>
+          {person.show_calories && <span><strong>{person.totals.kcal}</strong> kcal</span>}
+          <a href="#family" className="small">Set targets ›</a>
+        </div>
+      ) : person.track_numbers ? (
         <div className="card bars">
           <Bar label="Protein" value={person.totals.protein} target={person.targets.protein} unit=" g" />
           <Bar label="Fiber" value={person.totals.fiber} target={person.targets.fiber} unit=" g" />
@@ -61,7 +68,7 @@ function PersonDay({ person, name, color, date, heading, meals, foods, missing, 
               <strong>{m.name}</strong>
               {m.note && <span className="small">{m.note}</span>}
               {m.counted && person.track_numbers && !(m.missing.length && !m.macros.kcal && !m.macros.protein) && <span className="small macros">{line(m.macros, person.show_calories)}</span>}
-              {m.missing.length > 0 && person.track_numbers && <span className="small">Not counted yet: {m.missing.join(', ')}</span>}
+              {m.missing.length > 0 && person.track_numbers && <span className="small" title={m.missing.join(', ')}>Not counted yet: {m.missing.length > 2 ? `${m.missing.length} foods` : m.missing.join(', ')}</span>}
               {open === `m${i}` && (
                 <div className="changepanel">
                   <button type="button" className="pill" onClick={() => logIt('skip', { slot: m.slot })}>Skipped it</button>

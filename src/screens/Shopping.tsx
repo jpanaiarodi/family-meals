@@ -105,13 +105,13 @@ export default function Shopping({ household }: { household: Household }) {
           {groups.map((g) => (
             <div key={g.key}>
               <div className="grouphead"><span>{g.label}</span><span>{g.note}</span></div>
-              <ul className="card items">
+              <ul className={`card items${view === 'store' ? ' showstore' : ''}`}>
                 {g.items.map((i) => (
                   <li key={i.id} className={i.checked ? 'done' : ''}>
                     <label>
                       <input type="checkbox" checked={i.checked} onChange={() => toggle(i)} />
                       <span className="grow">
-                        <span className="name">{i.name}{amount(i) && <span className="qty"> · {amount(i)}</span>}</span>
+                        <span className="name">{i.name}{amount(i) && <span className="qty">{amount(i)}</span>}</span>
                         <span className="small">{g.sub(i)}</span>
                       </span>
                     </label>

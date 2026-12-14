@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Household, PlanDay, PrepList, WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
-import { fmtDate, openingWeek, shiftWeek } from '../week';
+import { fmtDate, openingWeek, shiftWeek, localToday } from '../week';
 
 const fmt = fmtDate;
 
@@ -72,9 +72,9 @@ export default function Plan({ household }: { household: Household }) {
 
           <ol className="week">
             {plan.days.map((d) => (
-              <li key={d.date} className={`daycard ${d.kind}`}>
+              <li key={d.date} className={`daycard ${d.kind}${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`} aria-current={d.date === localToday() ? 'date' : undefined}>
                 <div className="date">
-                  <span>{fmt(d.date, { weekday: 'short' }).toUpperCase()}</span>
+                  <span>{d.date === localToday() ? 'TODAY' : fmt(d.date, { weekday: 'short' }).toUpperCase()}</span>
                   <strong>{fmt(d.date, { day: 'numeric' })}</strong>
                 </div>
                 <div className="body">
@@ -90,7 +90,7 @@ export default function Plan({ household }: { household: Household }) {
                     <ul className="plates">
                       {d.plates.map((p) => {
                         const m = member(p.member_id);
-                        return <li key={p.member_id}><span className="dot" style={{ background: m?.color }} aria-label={m?.name}>{m?.name[0]}</span>{p.note}</li>;
+                        return <li key={p.member_id}><span className="dot" style={{ background: m?.color }} aria-label={m?.name}>{m?.name[0]}</span>{p.note?.split('; fallback:')[0]}</li>;
                       })}
                     </ul>
                   )}
