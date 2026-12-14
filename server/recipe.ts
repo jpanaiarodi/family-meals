@@ -119,6 +119,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   return {
     date, remix_id: day.remix_id, title: day.title ?? day.core_meal, core_meal: day.core_meal, minutes: day.minutes,
     cook_twice: !!day.cook_twice, custom, ingredients, steps,
+    plates: [...plateNote].filter(([, note]) => note).map(([member_id, note]) => ({ member_id, note })),
     batch_note: day.cook_twice ? `Makes enough for tonight, a leftover night${lunch ? ` and ${lunch.lunches} lunch${lunch.lunches > 1 ? 'es' : ''} (${lunch.who.join(', ')})` : ''}` : null,
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])
       .map((r) => ({ member_id: r.member_id, thumbs: (r.thumbs as Rating['thumbs']) ?? null, ate_it: !!r.ate_it })),

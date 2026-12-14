@@ -153,8 +153,8 @@ INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SE
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 2, 'each' FROM bricks b, ingredients i WHERE b.name = 'Lemon herb' AND i.name = 'Lemons';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 0.5, 'head' FROM bricks b, ingredients i WHERE b.name = 'Lemon herb' AND i.name = 'Garlic';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'tbsp' FROM bricks b, ingredients i WHERE b.name = 'Lemon herb' AND i.name = 'Dried herbs';
-INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 2, 'cup' FROM bricks b, ingredients i WHERE b.name = 'Rice' AND i.name = 'Rice';
-INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'cup' FROM bricks b, ingredients i WHERE b.name = 'Quinoa' AND i.name = 'Quinoa';
+INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.25, 'cup' FROM bricks b, ingredients i WHERE b.name = 'Rice' AND i.name = 'Rice';
+INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'cup' FROM bricks b, ingredients i WHERE b.name = 'Quinoa' AND i.name = 'Quinoa';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.25, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Ground turkey' AND i.name = 'Ground turkey';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Ground beef' AND i.name = 'Ground beef';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'pack' FROM bricks b, ingredients i WHERE b.name = 'Plant-based crumble' AND i.name = 'Plant-based crumble';
@@ -162,7 +162,7 @@ INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SE
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Salmon' AND i.name = 'Salmon fillets';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Chicken breast' AND i.name = 'Chicken breast';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Chicken thighs' AND i.name = 'Chicken thighs';
-INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 2, 'block' FROM bricks b, ingredients i WHERE b.name = 'Tofu' AND i.name = 'Tofu';
+INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'block' FROM bricks b, ingredients i WHERE b.name = 'Tofu' AND i.name = 'Tofu';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 8, 'each' FROM bricks b, ingredients i WHERE b.name = 'Eggs' AND i.name = 'Eggs';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1.5, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Chicken meatballs' AND i.name = 'Chicken meatballs';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 2, 'each' FROM bricks b, ingredients i WHERE b.name = 'Peppers & onion' AND i.name = 'Bell peppers';
@@ -170,7 +170,7 @@ INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SE
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 0.5, 'head' FROM bricks b, ingredients i WHERE b.name = 'Red cabbage slaw' AND i.name = 'Red cabbage';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'each' FROM bricks b, ingredients i WHERE b.name = 'Red cabbage slaw' AND i.name = 'Limes';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 2, 'each' FROM bricks b, ingredients i WHERE b.name = 'Zucchini & squash' AND i.name = 'Zucchini';
-INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 2, 'head' FROM bricks b, ingredients i WHERE b.name = 'Broccoli' AND i.name = 'Broccoli';
+INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'head' FROM bricks b, ingredients i WHERE b.name = 'Broccoli' AND i.name = 'Broccoli';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Green beans' AND i.name = 'Green beans';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'each' FROM bricks b, ingredients i WHERE b.name = 'Cucumber & carrot' AND i.name = 'Cucumber';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 0.5, 'lb' FROM bricks b, ingredients i WHERE b.name = 'Cucumber & carrot' AND i.name = 'Carrots';
@@ -194,7 +194,7 @@ INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SE
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'head' FROM bricks b, ingredients i WHERE b.name = 'Lettuce cups' AND i.name = 'Butter lettuce';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'box' FROM bricks b, ingredients i WHERE b.name = 'Red lentil pasta' AND i.name = 'Red lentil pasta';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 0.5, 'loaf' FROM bricks b, ingredients i WHERE b.name = 'Toast' AND i.name = 'Whole-grain bread';
-INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 4, 'each' FROM bricks b, ingredients i WHERE b.name = 'Sweet potato fries' AND i.name = 'Sweet potatoes';
+INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 3, 'each' FROM bricks b, ingredients i WHERE b.name = 'Sweet potato fries' AND i.name = 'Sweet potatoes';
 INSERT OR REPLACE INTO brick_ingredients (brick_id, ingredient_id, qty, unit) SELECT b.id, i.id, 1, 'pack' FROM bricks b, ingredients i WHERE b.name = 'Buns' AND i.name = 'Burger buns';
 
 INSERT OR IGNORE INTO core_meal_bricks (core_meal_id, brick_id) SELECT 1, id FROM bricks WHERE name = 'Ground turkey';

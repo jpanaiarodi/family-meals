@@ -108,7 +108,6 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
     try { await api.checkPrep(id, done); } catch { setPrep((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, done: !done } : t)) }); }
   };
 
-  const member = (id: number) => household.members.find((m) => m.id === id);
   const cooks = plan?.days.filter((d) => d.kind === 'cook').length ?? 0;
   const lefts = plan?.days.filter((d) => d.kind === 'leftover').length ?? 0;
   const planned = cooks > 0;
@@ -164,14 +163,6 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
                   {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
                   {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
                   {(d.kind === 'free' || d.kind === 'out') && <div className="sub">{OFF_NIGHTS[d.off ?? 'fend'].note}</div>}
-                  {d.plates.length > 0 && (
-                    <ul className="plates">
-                      {d.plates.map((p) => {
-                        const m = member(p.member_id);
-                        return <li key={p.member_id}><span className="dot" style={{ background: m?.color }} aria-label={m?.name}>{m?.name[0]}</span>{p.note?.split('; fallback:')[0]}</li>;
-                      })}
-                    </ul>
-                  )}
                 </div>
                 <div className="dayside">
                   {d.cook_twice && <span className="chip green small">Cook 2×</span>}

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "local:setup": "node -e \"require('fs').writeFileSync('.dev.vars','DEV_EMAIL=dev@local\\n')\" && npm run db:migrate:local && npm run db:seed:local && npm run build",
+    "local:setup": "node scripts/dev-vars.mjs && npm run db:migrate:local && npm run db:seed:local && npm run build",
     "local": "concurrently -k -n api,app -c blue,green \"wrangler dev --port 8787\" \"vite --open\"",
     "local:reset": "node -e \"require('fs').rmSync('.wrangler',{recursive:true,force:true})\" && npm run local:setup",
     "build": "tsc -b && vite build",

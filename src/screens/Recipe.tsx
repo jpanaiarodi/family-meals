@@ -146,6 +146,14 @@ export default function Recipe({ date, household }: { date: string; household: H
           </div>
 
           {recipe.batch_note && <p className="small">{recipe.batch_note}. Amounts are scaled to match.</p>}
+          {recipe.plates.length > 0 && (
+            <ul className="card plates recipeplates" aria-label="Everyone's plate">
+              {recipe.plates.map((p) => {
+                const m = household.members.find((x) => x.id === p.member_id);
+                return <li key={p.member_id}><span className="dot" style={{ background: m?.color }} aria-hidden="true">{m?.name[0]}</span><span><strong>{m?.name}</strong> {p.note}</span></li>;
+              })}
+            </ul>
+          )}
           {editing ? (
             <Editor recipe={recipe} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />
           ) : (

@@ -151,6 +151,7 @@ export interface Recipe {
   cook_twice: boolean;
   custom: boolean;          // your own version of the steps
   batch_note: string | null; // what a cook-twice batch covers
+  plates: { member_id: number; note: string }[]; // each person's version of tonight's dinner
   ingredients: { name: string; qty: number; unit: string; note: string | null }[];
   steps: RecipeStep[];
   ratings: Rating[];
