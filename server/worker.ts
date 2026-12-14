@@ -22,7 +22,7 @@ import { onRequestGet as prep } from './api/prep';
 import { onRequestGet as recipe } from './api/recipe';
 import { onRequestPut as putRecipe, onRequestPatch as linkRecipe } from './api/recipes/[id]';
 import { onRequestPost as rate } from './api/ratings';
-import { onRequestGet as pantry } from './api/pantry';
+import { onRequestGet as pantry, onRequestPost as pantryBulk } from './api/pantry';
 import { onRequestPut as putPantry } from './api/pantry/[id]';
 import { onRequestGet as nutrition } from './api/nutrition';
 import { onRequestPost as nutritionLookup } from './api/nutrition/lookup';
@@ -69,6 +69,7 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['PATCH', /^\/api\/recipes\/(\d+)$/, linkRecipe, ['id']],
   ['POST', /^\/api\/ratings$/, rate, []],
   ['GET', /^\/api\/pantry$/, pantry, []],
+  ['POST', /^\/api\/pantry\/bulk$/, pantryBulk, []],
   ['PUT', /^\/api\/pantry\/(\d+)$/, putPantry, ['id']],
   ['GET', /^\/api\/nutrition$/, nutrition, []],
   ['POST', /^\/api\/nutrition\/lookup$/, nutritionLookup, []],

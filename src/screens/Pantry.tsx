@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { PantryItem, PantryStatus } from '../../shared/types';
 import { api } from '../api';
 import { Segmented } from '../components/Segmented';
@@ -12,6 +12,18 @@ export default function Pantry() {
   const [view, setView] = useState<'mine' | 'all'>('mine');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [bulk, setBulk] = useState('');
+  const [bulkMsg, setBulkMsg] = useState('');
+  const addBulk = async (e: FormEvent) => {
+    e.preventDefault();
+    const names = bulk.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+    if (!names.length) return;
+    try {
+      const r = await api.pantryBulk(names);
+      setItems(await api.pantry()); setBulk(''); setView('mine');
+      setBulkMsg([r.matched.length && `Marked ${r.matched.length} as have`, r.added.length && `added ${r.added.length} new: ${r.added.join(', ')} (under Other)`].filter(Boolean).join('; ') + '.');
+    } catch { setError('Could not add those'); }
+  };
 
   useEffect(() => { api.pantry().then(setItems).catch(() => setError('Could not load the pantry')); }, []);
   useEffect(() => { if (items && !items.some((i) => i.status)) setView('all'); }, [items === null]);
@@ -41,6 +53,12 @@ export default function Pantry() {
       {(counts.low > 0 || counts.out > 0) && <p className="small">{counts.low} low and {counts.out} out: they go on the shopping list next time you build it.</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
+      <form className="addrow bulkadd" onSubmit={addBulk}>
+        <label className="sr" htmlFor="pantry-bulk">Add several items</label>
+        <input id="pantry-bulk" value={bulk} onChange={(e) => { setBulk(e.target.value); setBulkMsg(''); }} placeholder="Add what you have: eggs, rice, olive oil…" />
+        <button type="submit" className="pill on" disabled={!bulk.trim()}>Add</button>
+      </form>
+      {bulkMsg && <p className="small notice" role="status">{bulkMsg}</p>}
       <Segmented label="Show" value={view} onChange={setView}
         options={[{ id: 'mine', label: 'My pantry' }, { id: 'all', label: 'All items' }] as const} />
       <div className="addrow">

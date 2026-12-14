@@ -44,6 +44,7 @@ const httpApi = {
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),
   pantry: () => call<PantryItem[]>('/pantry'),
+  pantryBulk: (names: string[]) => call<{ matched: string[]; added: string[] }>('/pantry/bulk', { method: 'POST', body: JSON.stringify({ names }) }),
   today: (date: string) => call<TodayData>(`/today?date=${date}`),
   log: (entry: LogEntry) => call<{ ok: true }>('/log', { method: 'POST', body: JSON.stringify(entry) }),
   undoLog: (id: number) => call<{ ok: true }>(`/log/${id}`, { method: 'DELETE' }),
