@@ -55,7 +55,8 @@ const httpApi = {
   deleteSchoolLunch: (memberId: number, date: string) => call<{ ok: true }>(`/school-lunch?member_id=${memberId}&date=${date}`, { method: 'DELETE' }),
   nutrition: () => call<NutritionRow[]>('/nutrition'),
   lookupNutrition: () => call<{ done: { name: string; matched: string | null }[]; remaining: number; errors?: string[] }>('/nutrition/lookup', { method: 'POST' }),
-  patchNutrition: (id: number, body: { fdc_id?: number; unit_grams?: Record<string, number | null>; status?: 'checked' | 'missing' }) =>
+  deleteFood: (id: number) => call<{ ok: true }>(`/nutrition/${id}`, { method: 'DELETE' }),
+  patchNutrition: (id: number, body: { fdc_id?: number; unit_grams?: Record<string, number | null>; status?: 'checked' | 'missing'; name?: string }) =>
     call<{ ok: true }>(`/nutrition/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   setPantry: (ingredientId: number, status: PantryStatus | null, use_soon = false) =>
     call<{ ok: true }>(`/pantry/${ingredientId}`, { method: 'PUT', body: JSON.stringify({ status, use_soon }) }),

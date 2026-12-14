@@ -73,7 +73,7 @@ export async function buildList(env: Env, household_id: number, week: string | n
   for (const d of dinners.results as { date: string; cook_twice: number; leftovers: number; title: string; ingredient_id: number; qty: number; unit: string }[]) {
     const t = tags.get(d.ingredient_id) ?? [];
     const eaters = memberIds.filter((m) => !t.some((tag) => avoid.get(m)?.has(tag)));
-    const mult = 1 + d.leftovers + (d.cook_twice ? lunches.get(d.date)?.factor ?? 0 : 0);
+    const mult = 1 + d.leftovers + (lunches.get(d.date)?.factor ?? 0);
     add(d.ingredient_id, d.unit, d.qty * mult, eaters.length ? eaters : memberIds, d.title);
   }
 

@@ -74,7 +74,7 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
                 JOIN brick_ingredients bi ON bi.brick_id IN (r.protein_id, r.veg_id, r.flavor_id, r.carb_id)
                 WHERE r.id IN (SELECT remix_id FROM plan_days WHERE household_id = ? AND date BETWEEN ? AND ?)`).bind(hid, dates[0], dates[6]),
     db.prepare(`SELECT l.member_id, l.item FROM school_lunch l JOIN members m ON m.id = l.member_id WHERE m.household_id = ? AND l.date = ?`).bind(hid, date),
-    db.prepare(`SELECT d.id, d.member_id, d.slot, d.action, d.personal_meal_id, d.ingredient_id, d.qty, d.unit, d.note
+    db.prepare(`SELECT d.id, d.member_id, d.slot, d.action, d.personal_meal_id, d.leftover_of, d.ingredient_id, d.qty, d.unit, d.note
                   FROM day_log d JOIN members m ON m.id = d.member_id WHERE m.household_id = ? AND d.date = ? ORDER BY d.id`).bind(hid, date),
   ]);
   const schoolItem = new Map((lunches.results as { member_id: number; item: string }[]).map((l) => [l.member_id, l.item]));
@@ -124,12 +124,19 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
     return { ...base, name: meal.name, note: how.note ?? 'Not counted', counted: false, macros: zero(), missing: [] };
   };
 
-  type Log = { id: number; member_id: number; slot: MealSlot; action: 'swap' | 'skip' | 'extra'; personal_meal_id: number | null; ingredient_id: number | null; qty: number | null; unit: string | null; note: string | null };
+  type Log = { id: number; member_id: number; slot: MealSlot; action: 'swap' | 'skip' | 'extra'; personal_meal_id: number | null; leftover_of: number | null; ingredient_id: number | null; qty: number | null; unit: string | null; note: string | null };
   const SLOT_NAME: Record<MealSlot, string> = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' };
   /** Turn a logged swap or extra into a meal row, counting it from USDA data where we can. */
   const memberOf = (id: number) => (members.results as { id: number; kind: string }[]).find((x) => x.id === id) ?? { id, kind: 'adult' };
   const logged = (l: Log): TodayMeal => {
     const base = { slot: l.slot, kind: l.action as TodayMeal['kind'], log_id: l.id };
+    if (l.leftover_of) {
+      const src = days.find((d) => d.id === l.leftover_of);
+      if (src) {
+        const c = dinnerShare(src, l.member_id, memberOf(l.member_id).kind);
+        return { ...base, name: `Leftovers: ${src.title}`, note: `From ${new Date(src.date + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}'s dinner`, counted: true, macros: c.macros, missing: c.missing };
+      }
+    }
     if (l.personal_meal_id) {
       const pm = personal.find((p) => p.id === l.personal_meal_id);
       if (pm) return personalRow(pm, l.slot, memberOf(l.member_id), { kind: base.kind, log_id: l.id, note: l.action === 'swap' ? 'Changed for this day' : 'Added' });

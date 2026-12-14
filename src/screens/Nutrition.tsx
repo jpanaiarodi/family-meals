@@ -9,6 +9,12 @@ function Row({ r, onChange }: { r: NutritionRow; onChange: () => void }) {
   const [fdc, setFdc] = useState('');
   const [grams, setGrams] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    try { await api.deleteFood(r.id); onChange(); }
+    catch (e) { setRemoving(false); setMsg(e instanceof ApiError ? e.message : 'Could not remove it'); }
+  };
   const run = async (body: Parameters<typeof api.patchNutrition>[1]) => {
     setMsg('Saving…');
     try { await api.patchNutrition(r.id, body); setMsg(''); onChange(); }
@@ -17,7 +23,16 @@ function Row({ r, onChange }: { r: NutritionRow; onChange: () => void }) {
   const n = r.nutrients;
   return (
     <li className="card nrow">
-      <div className="nhead"><strong>{r.name}</strong><span className={`chip small ${r.status === 'checked' ? 'green' : r.status === 'matched' ? '' : 'orange'}`}>{STATUS[r.status]}</span></div>
+      <div className="nhead">
+        {renaming !== null ? (
+          <form className="row renameform" onSubmit={(e) => { e.preventDefault(); if (renaming.trim()) { run({ name: renaming.trim() }); setRenaming(null); } }}>
+            <label className="sr" htmlFor={`rename-${r.id}`}>New name for {r.name}</label>
+            <input id={`rename-${r.id}`} value={renaming} maxLength={60} autoFocus onChange={(e) => setRenaming(e.target.value)} />
+            <button type="submit" className="pill on">Save</button>
+            <button type="button" className="pill" onClick={() => setRenaming(null)}>Cancel</button>
+          </form>
+        ) : <strong>{r.name}</strong>}
+        <span className={`chip small ${r.status === 'checked' ? 'green' : r.status === 'matched' ? '' : 'orange'}`}>{STATUS[r.status]}</span></div>
       {r.fdc_desc && <span className="small">USDA: {r.fdc_desc}{r.fdc_id ? ` (#${r.fdc_id})` : ''}</span>}
       {n && <span className="small">Per 100 g: {n.kcal} kcal · {n.protein} g protein · {n.fiber} g fiber</span>}
       {Object.keys(r.unit_grams).length > 0 && <span className="small">Weights: {Object.entries(r.unit_grams).map(([u, g]) => `1 ${u} = ${g} g`).join(' · ')}</span>}
@@ -40,6 +55,15 @@ function Row({ r, onChange }: { r: NutritionRow; onChange: () => void }) {
         </form>}
       </div>
       {msg && <span className="small" role="status">{msg}</span>}
+      <div className="foodactions">
+        {renaming === null && <button type="button" className="linkbtn" onClick={() => setRenaming(r.name)}>Rename</button>}
+        {removing ? (
+          <span className="confirm">Remove {r.name}?
+            <button type="button" className="pill danger" onClick={remove}>Yes, remove</button>
+            <button type="button" className="pill" onClick={() => setRemoving(false)}>Keep it</button>
+          </span>
+        ) : <button type="button" className="linkbtn danger" onClick={() => setRemoving(true)}>Remove</button>}
+      </div>
     </li>
   );
 }

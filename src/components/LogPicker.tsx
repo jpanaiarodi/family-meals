@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { MealSlot, NutritionRow, PersonalMeal } from '../../shared/types';
 import { Segmented } from './Segmented';
 
-export type Picked = { personal_meal_id?: number; ingredient_id?: number; qty?: number; unit?: string; note?: string; slot: MealSlot };
+export type Picked = { personal_meal_id?: number; leftover_of?: number; ingredient_id?: number; qty?: number; unit?: string; note?: string; slot: MealSlot };
 
 const SLOTS: { id: MealSlot; label: string }[] = [
   { id: 'breakfast', label: 'Breakfast' }, { id: 'lunch', label: 'Lunch' }, { id: 'snack', label: 'Snack' }, { id: 'dinner', label: 'Dinner' },

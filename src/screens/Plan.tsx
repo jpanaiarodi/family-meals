@@ -114,15 +114,41 @@ function DinnerCell({ d, onClick }: { d: PlanDay; onClick: () => void }) {
   );
 }
 
-/** A day's protein (and calories) against the person's targets. */
-function DayTotal({ p }: { p: TodayPerson | undefined }) {
+type Metric = { key: 'protein' | 'fiber' | 'kcal'; label: string; unit: string };
+const METRICS: Metric[] = [{ key: 'protein', label: 'Protein', unit: ' g' }, { key: 'fiber', label: 'Fiber', unit: ' g' }, { key: 'kcal', label: 'Calories', unit: '' }];
+
+/**
+ * A day's protein, fiber and calories as bars against the person's targets
+ * (or against the week's highest day when there's no target).
+ * cols: three small upright bars (the desktop grid's bottom row reads like a chart); rows: horizontal bars (phone).
+ */
+function DayBars({ p, weekMax, layout }: { p: TodayPerson | undefined; weekMax: Record<Metric['key'], number>; layout: 'cols' | 'rows' }) {
   if (!p?.track_numbers) return null;
-  const t = p.totals; const tg = p.targets;
-  const ok = tg.protein ? t.protein >= tg.protein * 0.9 : false;
+  const shown = METRICS.filter((m) => m.key !== 'kcal' || p.show_calories);
+  const SCALE = 1.25; // bars go up to 125% of target; the target line sits at 80%
   return (
-    <span className={`daytotal${ok ? ' ok' : ''}`}>
-      {t.protein}{tg.protein ? `/${tg.protein}` : ''} g protein{p.show_calories ? ` · ${t.kcal.toLocaleString()}${tg.kcal ? `/${tg.kcal.toLocaleString()}` : ''} kcal` : ''}
-    </span>
+    <div className={`daybars ${layout}`} role="img"
+      aria-label={shown.map((m) => `${m.label} ${Math.round(p.totals[m.key])}${p.targets[m.key] ? ` of ${p.targets[m.key]}` : ''}${m.unit}`).join(', ')}>
+      {shown.map((m) => {
+        const v = p.totals[m.key]; const t = p.targets[m.key];
+        const frac = t ? Math.min(v / (t * SCALE), 1) : weekMax[m.key] ? v / weekMax[m.key] : 0;
+        const tone = !t ? 'none' : m.key === 'kcal' ? (v > t * 1.1 ? 'over' : v >= t * 0.85 ? 'ok' : 'low') : v >= t * 0.9 ? 'ok' : 'low';
+        const short = m.key === 'kcal' && v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`;
+        return layout === 'cols' ? (
+          <span key={m.key} className={`bar ${m.key} ${tone}`} title={`${m.label}: ${Math.round(v)}${t ? ` of ${t}` : ''}${m.unit}`}>
+            <span className="track">{t ? <i className="target" /> : null}<b style={{ height: `${frac * 100}%` }} /></span>
+            <span className="v">{short}</span>
+            <span className="k">{m.key === 'kcal' ? 'kcal' : m.label[0]}</span>
+          </span>
+        ) : (
+          <span key={m.key} className={`hbar ${m.key} ${tone}`}>
+            <span className="k">{m.label}</span>
+            <span className="track">{t ? <i className="target" /> : null}<b style={{ width: `${frac * 100}%` }} /></span>
+            <span className="v">{Math.round(v).toLocaleString()}{t ? <span className="of">/{t.toLocaleString()}</span> : null}{m.unit}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -181,6 +207,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
   const member = household.members.find((m) => m.id === who) as Member | undefined;
   const person = (i: number) => meals?.days[i]?.people.find((p) => p.member_id === who);
   const itemsFor = (i: number, slot: Slot) => person(i)?.meals.filter((m) => m.slot === slot) ?? [];
+  const weekMax = Object.fromEntries(METRICS.map((m) => [m.key, Math.max(1, ...(meals?.days ?? []).map((d) => d.people.find((x) => x.member_id === who)?.totals[m.key] ?? 0))])) as Record<Metric['key'], number>;
   const reloadMeals = () => api.week(plan?.week_of ?? week).then(setMeals).catch(() => {});
 
   return (
@@ -251,7 +278,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                 {person(0)?.track_numbers && (
                   <div role="row" className="wg-row totals">
                     <span role="rowheader" className="wg-label">{who === meId ? 'Your day' : `${member?.name}'s day`}</span>
-                    {plan.days.map((d, i) => <span role="cell" key={d.date}><DayTotal p={person(i)} /></span>)}
+                    {plan.days.map((d, i) => <span role="cell" key={d.date} className={d.date < localToday() ? 'past' : ''}><DayBars p={person(i)} weekMax={weekMax} layout="cols" /></span>)}
                   </div>
                 )}
               </div>
@@ -302,7 +329,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                         <strong>{d.date === localToday() ? 'Today' : fmt(d.date, { weekday: 'long' })}</strong>
                         <a href={`#day-${d.date}`}>Everyone ›</a>
                       </div>
-                      <DayTotal p={person(i)} />
+                      <DayBars p={person(i)} weekMax={weekMax} layout="rows" />
                       {SLOTS.filter((x) => x.slot !== 'dinner').map(({ slot, label }) => (
                         <div key={slot} className="dayrow">
                           <span className="slotname">{label}</span>

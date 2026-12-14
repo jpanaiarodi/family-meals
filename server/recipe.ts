@@ -100,7 +100,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   const swapText = (a: { tag: string; swap_note: string | null }) => (a.swap_note ? `${a.swap_note} instead of ${a.tag}` : `skip the ${a.tag}`);
 
   // Ingredients, doubled on cook-twice nights, with a note for anyone who avoids one
-  const lunch = day.cook_twice ? (await lunchFactors(env, hid, date)).get(date) : undefined;
+  const lunch = (await lunchFactors(env, hid, date)).get(date); // big-batch lunches, and any meals picked as this dinner's leftovers
   const mult = 1 + day.leftovers + (lunch?.factor ?? 0);
   const ingredients = ingRows.map((r) => {
     const tags: string[] = JSON.parse(r.tags || '[]');
@@ -167,7 +167,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
     cook_twice: !!day.cook_twice, custom, ingredients, steps, source_url: day.source_url, meal_source_url: day.meal_source_url,
     plates: plateMacros(people, plates.results as { member_id: number; note: string | null; portion: number }[], ingRows),
     nutrition_lines: nutritionLines(ingRows),
-    batch_note: batchNote(day.leftovers, day.cook_twice ? lunch : undefined),
+    batch_note: batchNote(day.leftovers, lunch),
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])
       .map((r) => ({ member_id: r.member_id, thumbs: (r.thumbs as Rating['thumbs']) ?? null, ate_it: !!r.ate_it })),
   };

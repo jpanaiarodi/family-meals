@@ -34,9 +34,10 @@ export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data
     week_of: dates[0],
     days: dates.map((date) => {
       const r = rows.find((x) => x.date === date);
-      if (!r) return { date, kind: 'empty', title: null, core_meal: null, minutes: null, cook_twice: false, leftover_of_date: null, off: null, plates: [] };
+      if (!r) return { date, kind: 'empty', title: null, core_meal: null, minutes: null, cook_twice: false, leftover_of_date: null, off: null, plates: [], id: null };
       return {
         date, kind: r.kind, title: r.title, core_meal: r.core_meal, minutes: r.minutes,
+        id: r.id,
         cook_twice: !!r.cook_twice, leftover_of_date: r.leftover_of_date,
         off: r.kind === 'free' || r.kind === 'out' ? (isOffKind(r.off_kind) ? r.off_kind : 'fend') : null,
         plates: plateRows.filter((p) => p.plan_day_id === r.id).map(({ member_id, note, portion }) => ({ member_id, note, portion })),

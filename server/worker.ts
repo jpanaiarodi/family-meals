@@ -27,7 +27,7 @@ import { onRequestGet as pantry, onRequestPost as pantryBulk } from './api/pantr
 import { onRequestPut as putPantry } from './api/pantry/[id]';
 import { onRequestGet as nutrition } from './api/nutrition';
 import { onRequestPost as nutritionLookup } from './api/nutrition/lookup';
-import { onRequestPatch as patchNutrition } from './api/nutrition/[id]';
+import { onRequestPatch as patchNutrition, onRequestDelete as deleteFood } from './api/nutrition/[id]';
 import { onRequestGet as todayRoute } from './api/today';
 import { onRequestPost as addLog } from './api/log';
 import { onRequestDelete as deleteLog } from './api/log/[id]';
@@ -76,6 +76,7 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['GET', /^\/api\/nutrition$/, nutrition, []],
   ['POST', /^\/api\/nutrition\/lookup$/, nutritionLookup, []],
   ['PATCH', /^\/api\/nutrition\/(\d+)$/, patchNutrition, ['id']],
+  ['DELETE', /^\/api\/nutrition\/(\d+)$/, deleteFood, ['id']],
   ['GET', /^\/api\/today$/, todayRoute, []],
   ['POST', /^\/api\/log$/, addLog, []],
   ['DELETE', /^\/api\/log\/(\d+)$/, deleteLog, ['id']],

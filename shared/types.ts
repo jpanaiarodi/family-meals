@@ -61,6 +61,7 @@ export const isOffKind = (v: unknown): v is OffKind => typeof v === 'string' && 
 export interface HouseholdSettings { dinners_per_week: number; cook_twice: number; weeknight_max_min: number; off_night: OffKind }
 
 export interface PlanDay {
+  id: number | null; // null when nothing is planned that day
   date: string; // YYYY-MM-DD
   kind: 'cook' | 'leftover' | 'out' | 'free' | 'empty';
   title: string | null;

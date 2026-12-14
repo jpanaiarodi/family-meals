@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Household, Member, MealSlot, NutritionRow, PantryItem, PersonalMeal, Slot, TodayMeal } from '../../shared/types';
+import type { Household, Member, MealSlot, NutritionRow, PantryItem, PersonalMeal, PlanDay, Slot, TodayMeal } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { loadNutrition, macrosFor } from '../macros';
 import { LogPicker, type Picked } from './LogPicker';
@@ -22,7 +22,9 @@ export function SlotEditor({ household, member, date, slot, current, onChanged, 
   const [stage, setStage] = useState<'main' | 'other' | 'extra' | 'new'>('main');
   const [all, setAll] = useState(false);
   const [err, setErr] = useState('');
+  const [cooked, setCooked] = useState<PlanDay[]>([]); // dinners earlier this week, for leftovers
   useEffect(() => {
+    if (slot === 'lunch') api.plan(date).then((p) => setCooked(p.days.filter((d) => d.kind === 'cook' && d.date < date).reverse())).catch(() => {});
     api.personal(date).then((p) => setMeals(p.meals.filter((m) => m.member_id === member.id))).catch(() => setErr('Could not load meals'));
     loadNutrition().then(setFoods);
     api.pantry().then(setPantry).catch(() => {});
@@ -68,6 +70,26 @@ export function SlotEditor({ household, member, date, slot, current, onChanged, 
             </li>
           ))}
         </ul>
+      )}
+      {cooked.length > 0 && (
+        <>
+          <div className="label">Leftovers</div>
+          <ul className="picklist leftpick">
+            {cooked.map((d) => {
+              const lastNight = (Date.parse(date) - Date.parse(d.date)) / 864e5 === 1;
+              const on = main?.name === `Leftovers: ${d.title}`;
+              return (
+                <li key={d.date}>
+                  <button type="button" className={`pickrow${on ? ' current' : ''}`} disabled={on} onClick={() => log('swap', { leftover_of: d.id ?? undefined })}>
+                    <span className="pr-name">♻️ {d.title}</span>
+                    <span className="pr-sub">{on ? 'Now' : lastNight ? 'Last night' : fmtDate(d.date, { weekday: 'long' })}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="small">That dinner gets cooked a little bigger to cover it.</p>
+        </>
       )}
       <div className="label">{all ? `${member.name}'s meals` : `${member.name}'s ${LABEL[slot].toLowerCase()}s`}</div>
       {!meals ? <p className="muted">Loading…</p> : (
