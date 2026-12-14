@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { refreshNutrition } from '../macros';
 import type { NutritionRow } from '../../shared/types';
 import { api, ApiError } from '../api';
 
@@ -48,7 +49,7 @@ export default function Nutrition() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
-  const load = () => api.nutrition().then(setRows).catch(() => setError('Could not load'));
+  const load = () => { refreshNutrition(); return api.nutrition().then(setRows).catch(() => setError('Could not load')); };
   useEffect(() => { load(); }, []);
 
   const lookupAll = async () => {

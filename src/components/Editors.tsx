@@ -1,12 +1,35 @@
 import { useEffect, useState } from 'react';
+import { loadNutrition, macrosFor } from '../macros';
 import {
   SECTIONS, UNITS, type BrickFull, type BrickKind, type CoreMeal, type IngredientLine,
-  type Member, type PantryItem, type PersonalMeal, type Slot,
+  type Member, type NutritionRow, type PantryItem, type PersonalMeal, type Slot,
 } from '../../shared/types';
 import { api, ApiError } from '../api';
 
 let storesOnce: Promise<{ id: number; name: string }[]> | null = null;
 const loadStores = () => (storesOnce ??= api.household().then((h) => h.stores).catch(() => { storesOnce = null; return []; }));
+
+/** Live numbers for the meal being edited: one serving, and how much of the day's target it covers. */
+function MealMacros({ lines, member }: { lines: IngredientLine[]; member: Member }) {
+  const [foods, setFoods] = useState<Map<number, NutritionRow> | null>(null);
+  useEffect(() => { loadNutrition().then(setFoods); }, []);
+  if (!member.track_numbers) return null;
+  if (!foods) return <p className="small">Working out the numbers…</p>;
+  if (!lines.length) return <div className="card mealmacros muted">Add ingredients to see protein, fiber and calories.</div>;
+  const { macros: m, missing } = macrosFor(lines, foods);
+  const pct = (v: number, t: number | null) => (t ? ` (${Math.round((v / t) * 100)}% of ${t}${t === member.target_kcal ? '' : ' g'})` : '');
+  return (
+    <div className="card mealmacros" aria-live="polite">
+      <div className="label">One serving</div>
+      <div className="mm">
+        <span><strong>{m.protein} g</strong> protein<span className="small">{pct(m.protein, member.target_protein_g)}</span></span>
+        <span><strong>{m.fiber} g</strong> fiber<span className="small">{pct(m.fiber, member.target_fiber_g)}</span></span>
+        {member.show_calories && <span><strong>{m.kcal}</strong> kcal<span className="small">{pct(m.kcal, member.target_kcal)}</span></span>}
+      </div>
+      {missing.length > 0 && <p className="small">Not counted yet: {missing.join(', ')}. <a href="#nutrition">Fix in Nutrition data</a></p>}
+    </div>
+  );
+}
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Could not save');
 const KINDS: { kind: BrickKind; label: string }[] = [
@@ -180,6 +203,7 @@ export function PersonalForm({ meal, member, slot, foods, onFoodAdded, onSaved, 
       <label className="check"><input type="checkbox" checked={usual} onChange={(e) => setUsual(e.target.checked)} />Make this the usual (repeats on its own)</label>
       <label className="check"><input type="checkbox" checked={shop} onChange={(e) => setShop(e.target.checked)} />Put its ingredients on the shopping list</label>
       <IngredientRows value={lines} onChange={setLines} foods={foods} onFoodAdded={onFoodAdded} note="for one serving" />
+      <MealMacros lines={lines} member={member} />
       {err && <p className="error" role="alert">{err}</p>}
       <div className="row actions"><button type="button" className="pill on" onClick={save}>{meal ? 'Save changes' : 'Add meal'}</button><button type="button" className="pill" onClick={onCancel}>Cancel</button></div>
     </div>

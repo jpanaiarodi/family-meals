@@ -558,3 +558,11 @@ h1 { letter-spacing: -.01em; }
 
 .warn { color: #A3261B; font-size: 12px; font-weight: 600; }
 .nrow:has(.warn) { border-color: #E8B4AE; }
+
+/* Live numbers while editing a meal */
+.mealmacros { margin-top: 12px; padding: 10px 14px; background: var(--green-bg); border-color: #CBE2D3; box-shadow: none; }
+.mealmacros .label { margin-top: 0; }
+.mealmacros .mm { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--body); }
+.mealmacros .mm strong { font: 700 18px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; color: var(--ink); }
+.mealmacros .mm .small { margin-left: 4px; }
+.usual .grow, .idea .grow { display: flex; flex-direction: column; gap: 2px; }

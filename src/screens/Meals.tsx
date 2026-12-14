@@ -4,6 +4,8 @@ import { api, ApiError } from '../api';
 import { Segmented } from '../components/Segmented';
 import { DinnerForm, PersonalForm } from '../components/Editors';
 import { Modal } from '../components/Modal';
+import { loadNutrition, macrosFor } from '../macros';
+import type { NutritionRow } from '../../shared/types';
 import type { EditableStep } from '../../shared/types';
 
 type Idea = { id: number; title: string; why: string; steps: EditableStep[] };
@@ -149,6 +151,14 @@ function MyMeals({ household }: { household: Household }) {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<{ id?: number; slot: Slot } | null>(null);
   const ed = useEditorData();
+  const [nutr, setNutr] = useState<Map<number, NutritionRow> | null>(null);
+  useEffect(() => { loadNutrition().then(setNutr); }, []);
+  const numbers = (m: PersonalMeal) => {
+    if (!nutr || !member?.track_numbers || !m.ingredients.length) return null;
+    const { macros: x, missing } = macrosFor(m.ingredients, nutr);
+    if (!x.kcal && !x.protein && missing.length) return <span className="small">Numbers not counted yet</span>;
+    return <span className="small macros">{x.protein} g protein · {x.fiber} g fiber{member.show_calories ? ` · ${x.kcal} kcal` : ''}{missing.length ? ' · partly counted' : ''}</span>;
+  };
   const load = () => api.personal(week).then((p) => setMeals(p.meals)).catch(() => setError('Could not load meals'));
   useEffect(() => { load(); }, [week]);
   useEffect(() => { setEditing(null); }, [who]);
@@ -187,7 +197,7 @@ function MyMeals({ household }: { household: Household }) {
                 <header><h2>{label}</h2>{usual && <span className="small">{DAYS[usual.days]}</span>}</header>
                 {usual && ((
                   <div className="usual">
-                    <div className="grow"><strong>{usual.name}</strong>{usual.note && <span className="small">{usual.note}</span>}</div>
+                    <div className="grow"><strong>{usual.name}</strong>{usual.note && <span className="small">{usual.note}</span>}{numbers(usual)}</div>
                     <span className="chip green small">Usual</span>
                     <button type="button" className="pill" onClick={() => setEditing({ id: usual.id, slot })}>Edit</button>
                   </div>
@@ -197,6 +207,7 @@ function MyMeals({ household }: { household: Household }) {
                   <div key={m.id} className="idea">
                     <div className="grow">
                       <strong>{m.name}</strong>
+                      {numbers(m)}
                       <span className="chips tight">{m.tags.map((t) => <span key={t} className="chip small">{t}</span>)}</span>
                     </div>
                     <button type="button" className="pill" onClick={() => setEditing({ id: m.id, slot })} aria-label={`Edit ${m.name}`}>Edit</button>
