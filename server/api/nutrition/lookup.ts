@@ -9,9 +9,8 @@ const AT_ONCE = 4;    // look up a few in parallel so a slow USDA answer doesn't
 export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env }) => {
   const key = env.USDA_API_KEY;
   if (!key) return json({ error: 'No USDA key yet. Run: npx wrangler secret put USDA_API_KEY' }, 400);
-  const used = 'id IN (SELECT ingredient_id FROM brick_ingredients UNION SELECT ingredient_id FROM personal_meal_ingredients)';
   const { results } = await env.DB.prepare(
-    `SELECT id, name, unit_grams FROM ingredients WHERE nutrition_status = 'missing' AND ${used} ORDER BY id LIMIT ?`,
+    `SELECT id, name, unit_grams FROM ingredients WHERE nutrition_status = 'missing' ORDER BY id LIMIT ?`,
   ).bind(BATCH).all<{ id: number; name: string; unit_grams: string }>();
 
   const done: { name: string; matched: string | null }[] = [];
@@ -41,6 +40,6 @@ export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env }) =
   for (let i = 0; i < results.length; i += AT_ONCE) await Promise.all(results.slice(i, i + AT_ONCE).map(one));
   // A bad key or an outage fails every lookup: stop and say so instead of looping
   if (errors.length && !done.length) return json({ error: errors[0], done }, 502);
-  const left = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ingredients WHERE nutrition_status = 'missing' AND ${used}`).first<{ n: number }>();
+  const left = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ingredients WHERE nutrition_status = 'missing'`).first<{ n: number }>();
   return json({ done, remaining: left?.n ?? 0, errors });
 };

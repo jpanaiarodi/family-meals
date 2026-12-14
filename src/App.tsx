@@ -18,6 +18,7 @@ const TABS = [
   { id: 'meals', label: 'Meals' },
   { id: 'shop', label: 'Shop' },
   { id: 'pantry', label: 'Pantry' },
+  { id: 'nutrition', label: 'Nutrition' },
   { id: 'family', label: 'Family' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
@@ -26,7 +27,7 @@ type Tab = (typeof TABS)[number]['id'];
 const recipeFromHash = () => location.hash.match(/^#\/?recipe-(\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
 const tabFromHash = (): Tab => {
   if (recipeFromHash()) return 'plan';
-  if (/^#\/?(nutrition|school-lunch)$/.test(location.hash)) return 'family';
+  if (/^#\/?school-lunch$/.test(location.hash)) return 'family';
   const h = location.hash.replace(/^#\/?/, '');
   return (TABS.find((t) => t.id === h)?.id ?? 'plan') as Tab;
 };
@@ -69,10 +70,11 @@ export default function App() {
         <div className="who">Signed in as {me.name}</div>
       </nav>
       <main className="content">
-        {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} onSettingsSaved={reloadHousehold} />)}
-        {tab === 'family' && (hash.includes('nutrition') ? <Nutrition /> : hash.includes('school-lunch') ? <SchoolLunch household={household} /> : <Family household={household} onSaved={reloadHousehold} />)}
+        {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} meId={me.member_id} onSettingsSaved={reloadHousehold} />)}
+        {tab === 'nutrition' && <Nutrition />}
+        {tab === 'family' && (hash.includes('school-lunch') ? <SchoolLunch household={household} /> : <Family household={household} onSaved={reloadHousehold} />)}
         {tab === 'today' && <Today household={household} meId={me.member_id} />}
-        {tab === 'meals' && <Meals household={household} />}
+        {tab === 'meals' && <Meals household={household} meId={me.member_id} />}
         {tab === 'shop' && <Shopping household={household} />}
         {tab === 'pantry' && <Pantry />}
       </main>

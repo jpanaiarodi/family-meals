@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { OFF_NIGHTS, type BrickKind, type CoreMeal, type Household, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
+import { useEffect, useRef, useState } from 'react';
+import { OFF_NIGHTS, type BrickKind, type CoreMeal, type Household, type Member, type Slot, type TodayMeal, type TodayPerson, type WeekMeals, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
 import { Modal } from '../components/Modal';
+import { PersonSwitch } from '../components/PersonSwitch';
+import { SlotEditor, slotTitle } from '../components/SlotEditor';
 import { fmtDate, openingWeek, shiftWeek, localToday } from '../week';
 
 const fmt = fmtDate;
@@ -72,12 +74,60 @@ function SettingsForm({ household, onSaved, onCancel }: { household: Household; 
   );
 }
 
-/** The top of a day card: a link to the recipe on cook nights, plain otherwise. */
-function DayMain({ href, label, children }: { href?: string; label?: string; children: React.ReactNode }) {
-  return href ? <a href={href} className="daymain link" aria-label={label}>{children}</a> : <div className="daymain">{children}</div>;
+const SLOTS: { slot: Slot | 'dinner'; label: string }[] = [
+  { slot: 'breakfast', label: 'Breakfast' }, { slot: 'lunch', label: 'Lunch' }, { slot: 'snack', label: 'Snack' }, { slot: 'dinner', label: 'Dinner' },
+];
+
+/** Width of an element, kept up to date (the week switches layout on its own width, not the window's). */
+function useWidth<T extends HTMLElement>() {
+  const [w, setW] = useState(0);
+  const ro = useRef<ResizeObserver | null>(null);
+  // A callback ref: starts watching whenever the element appears (the week renders after it loads)
+  const ref = (el: T | null) => {
+    ro.current?.disconnect();
+    if (!el) return;
+    ro.current = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.current.observe(el);
+  };
+  useEffect(() => () => ro.current?.disconnect(), []);
+  return [ref, w] as const;
 }
 
-export default function Plan({ household, onSettingsSaved }: { household: Household; onSettingsSaved: () => void }) {
+/** One square: a person's breakfast, lunch or snack that day. */
+function MealCell({ items, onClick, label }: { items: TodayMeal[]; onClick: () => void; label: string }) {
+  const tone = (m: TodayMeal) => (m.kind === 'skip' ? 'skip' : /^Leftovers/.test(m.name) ? 'left' : m.kind === 'swap' || m.kind === 'extra' ? 'changed' : '');
+  return (
+    <button type="button" className={`cell${items.length ? ' ' + tone(items[0]) : ' empty'}`} onClick={onClick} aria-label={label}>
+      {items.length ? items.map((m, i) => <span key={i} className={`cellmeal ${tone(m)}`}>{m.kind === 'extra' ? `+ ${m.name}` : m.name}</span>) : <span className="cellmeal">+ Add</span>}
+    </button>
+  );
+}
+
+/** The dinner square: the whole family's dinner that night. */
+function DinnerCell({ d, onClick }: { d: PlanDay; onClick: () => void }) {
+  const off = d.kind === 'free' || d.kind === 'out' ? OFF_NIGHTS[d.off ?? 'fend'] : null;
+  return (
+    <button type="button" className={`cell dinner ${d.kind}`} onClick={onClick} aria-label={`Dinner ${fmt(d.date, { weekday: 'long' })}: ${d.title ?? off?.label ?? 'nothing planned'}`}>
+      <span className="cellmeal">{off ? `${off.emoji} ${off.label}` : d.kind === 'leftover' ? `Leftovers: ${d.title}` : d.kind === 'empty' ? '+ Plan dinner' : d.title}</span>
+      {d.cook_twice && <span className="celltag">Big batch</span>}
+    </button>
+  );
+}
+
+/** A day's protein (and calories) against the person's targets. */
+function DayTotal({ p }: { p: TodayPerson | undefined }) {
+  if (!p?.track_numbers) return null;
+  const t = p.totals; const tg = p.targets;
+  const ok = tg.protein ? t.protein >= tg.protein * 0.9 : false;
+  return (
+    <span className={`daytotal${ok ? ' ok' : ''}`}>
+      {t.protein}{tg.protein ? `/${tg.protein}` : ''} g protein{p.show_calories ? ` · ${t.kcal.toLocaleString()}${tg.kcal ? `/${tg.kcal.toLocaleString()}` : ''} kcal` : ''}
+    </span>
+  );
+}
+
+export default function Plan({ household, meId, onSettingsSaved }: { household: Household; meId: number; onSettingsSaved: () => void }) {
+
   const [week, setWeek] = useState<string>(openingWeek);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [prep, setPrep] = useState<PrepList | null>(null);
@@ -88,10 +138,14 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
   const [dinners, setDinners] = useState<CoreMeal[] | null>(null);
   const [version, setVersion] = useState<{ meal: number; bricks: Partial<Record<BrickKind, number>> } | null>(null); // dinner being set up in the pop-up
   const [settings, setSettings] = useState<'edit' | 'saved' | null>(null);
+  const [who, setWho] = useState<number>(household.members.some((m) => m.id === meId) ? meId : household.members[0]?.id);
+  const [meals, setMeals] = useState<WeekMeals | null>(null);
+  const [editing, setEditing] = useState<{ date: string; slot: Slot } | null>(null); // a breakfast/lunch/snack square being changed
+  const [wrapRef, width] = useWidth<HTMLDivElement>();
 
   const load = (w: string) =>
-    Promise.all([api.plan(w), api.prep(w)])
-      .then(([p, t]) => { setPlan(p); setPrep(t); })
+    Promise.all([api.plan(w), api.prep(w), api.week(w)])
+      .then(([p, t, m]) => { setPlan(p); setPrep(t); setMeals(m); })
       .catch(() => setError('Could not load this week'));
   useEffect(() => { setError(null); setConfirming(false); load(week); }, [week]);
 
@@ -102,7 +156,6 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
     setBusy(null);
   };
   const planWeek = () => run('week', () => api.generatePlan(plan?.week_of ?? week));
-  const swap = (d: PlanDay) => run(d.date, () => api.swapDay(d.date));
   const openChoose = (d: PlanDay) => {
     setChoosing(d);
     if (!dinners) api.meals().then(setDinners).catch(() => setError('Could not load your dinners'));
@@ -121,6 +174,10 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
   const cooks = plan?.days.filter((d) => d.kind === 'cook').length ?? 0;
   const lefts = plan?.days.filter((d) => d.kind === 'leftover').length ?? 0;
   const planned = cooks > 0;
+  const member = household.members.find((m) => m.id === who) as Member | undefined;
+  const person = (i: number) => meals?.days[i]?.people.find((p) => p.member_id === who);
+  const itemsFor = (i: number, slot: Slot) => person(i)?.meals.filter((m) => m.slot === slot) ?? [];
+  const reloadMeals = () => api.week(plan?.week_of ?? week).then(setMeals).catch(() => {});
 
   return (
     <section>
@@ -156,47 +213,58 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
           </div>
           {!planned && <div className="card dashed muted">Nothing planned yet. <strong>Plan my week</strong> picks dinners from your core 10 using your house rules, writes the Sunday prep list and updates the shopping list.</div>}
 
-          <div className="weekwrap">
-          <ol className="week">
-            {plan.days.map((d) => (
-              <li key={d.date} className={`daycard ${d.kind}${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`} aria-current={d.date === localToday() ? 'date' : undefined}>
-                <DayMain href={d.kind === 'cook' ? `#recipe-${d.date}` : undefined} label={d.kind === 'cook' ? `Recipe: ${d.title}` : undefined}>
-                <div className="date">
-                  <span>{d.date === localToday() ? 'TODAY' : fmt(d.date, { weekday: 'short' }).toUpperCase()}</span>
-                  <strong>{fmt(d.date, { day: 'numeric' })}</strong>
+          <div className="weekhead">
+            <PersonSwitch members={household.members} value={who} onChange={setWho} meId={meId} />
+            <span className="small">Tap any square to change it.</span>
+          </div>
+          <div className="weekwrap" ref={wrapRef}>
+            {width >= 900 ? (
+              <div className="weekgrid" role="table" aria-label={`${member?.name}'s week`}>
+                <div role="row" className="wg-row">
+                  <span role="columnheader" />
+                  {plan.days.map((d) => (
+                    <span role="columnheader" key={d.date} className={`wg-day${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`}>
+                      {d.date === localToday() ? 'Today' : fmt(d.date, { weekday: 'short' })} <strong>{fmt(d.date, { day: 'numeric' })}</strong>
+                    </span>
+                  ))}
                 </div>
-                <div className="body">
-                  <div className="title">
-                    {d.kind === 'empty' ? <span className="muted">Nothing planned</span>
-                      : d.kind === 'free' || d.kind === 'out' ? <span className="offname">{OFF_NIGHTS[d.off ?? 'fend'].emoji} {OFF_NIGHTS[d.off ?? 'fend'].label}</span>
-                      : d.kind === 'leftover' ? `Leftovers: ${d.title}`
-                      : d.title}
+                {SLOTS.map(({ slot, label }) => (
+                  <div role="row" className={`wg-row${slot === 'dinner' ? ' dinnerrow' : ''}`} key={slot}>
+                    <span role="rowheader" className="wg-label">{label}{slot === 'dinner' && <span className="small">Whole family</span>}</span>
+                    {plan.days.map((d, i) => (
+                      <span role="cell" key={d.date} className={d.date < localToday() ? 'past' : d.date === localToday() ? 'todaycol' : ''}>
+                        {slot === 'dinner' ? <DinnerCell d={d} onClick={() => openChoose(d)} />
+                          : <MealCell items={itemsFor(i, slot)} label={`${label} ${fmt(d.date, { weekday: 'long' })}`} onClick={() => setEditing({ date: d.date, slot })} />}
+                      </span>
+                    ))}
                   </div>
-                  {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
-                  {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
-                  {(d.kind === 'free' || d.kind === 'out') && <div className="sub">{OFF_NIGHTS[d.off ?? 'fend'].note}</div>}
-                </div>
-                </DayMain>
-                <div className="dayside">
-                  {d.cook_twice && <span className="chip green small">Big batch</span>}
-                  {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
-                  <div className="dayactions">
-                    {d.kind === 'cook' && <>
-                      <a href={`#recipe-${d.date}`} className="recipebtn" title="Recipe" aria-label={`Recipe: ${d.title}`}><Icon name="recipe" size={16} /><span className="lbl">Recipe</span></a>
-                      <button type="button" className="swap" onClick={() => swap(d)} disabled={!!busy}
-                        title="Swap for a different dinner" aria-label={`Swap ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
-                        {busy === d.date ? '…' : <Icon name="swap" size={16} />}
-                      </button>
-                    </>}
-                    <button type="button" className="swap" onClick={() => openChoose(d)} disabled={!!busy}
-                      title="Choose the dinner" aria-label={`Choose ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
-                      {busy === d.date && d.kind !== 'cook' ? '…' : <Icon name="edit" size={16} />}
-                    </button>
+                ))}
+                {person(0)?.track_numbers && (
+                  <div role="row" className="wg-row totals">
+                    <span role="rowheader" className="wg-label">{who === meId ? 'Your day' : `${member?.name}'s day`}</span>
+                    {plan.days.map((d, i) => <span role="cell" key={d.date}><DayTotal p={person(i)} /></span>)}
                   </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+                )}
+              </div>
+            ) : (
+              <ol className="daylist">
+                {plan.days.map((d, i) => (
+                  <li key={d.date} className={`card dayblock${d.date === localToday() ? ' today' : d.date < localToday() ? ' past' : ''}`}>
+                    <div className="dayhead">
+                      <span className="date"><span>{d.date === localToday() ? 'TODAY' : fmt(d.date, { weekday: 'short' }).toUpperCase()}</span> <strong>{fmt(d.date, { day: 'numeric' })}</strong></span>
+                      <DayTotal p={person(i)} />
+                    </div>
+                    {SLOTS.map(({ slot, label }) => (
+                      <div key={slot} className="dayrow">
+                        <span className="slotname">{label}</span>
+                        {slot === 'dinner' ? <DinnerCell d={d} onClick={() => openChoose(d)} />
+                          : <MealCell items={itemsFor(i, slot)} label={`${label} ${fmt(d.date, { weekday: 'long' })}`} onClick={() => setEditing({ date: d.date, slot })} />}
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
 
           {prep && prep.tasks.length > 0 && (
@@ -250,6 +318,12 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
             </div>
           ) : (
             <>
+          {choosing.kind === 'cook' && (
+            <div className="row actions dinnerlinks">
+              <a href={`#recipe-${choosing.date}`} className="pill on"><Icon name="recipe" size={16} /> Open the recipe</a>
+              <span className="small">{choosing.title}</span>
+            </div>
+          )}
           {choosing.kind === 'cook' && (
               <label className="batchtoggle">
                 <input type="checkbox" role="switch" checked={choosing.cook_twice} onChange={(e) => choose(choosing, { big_batch: e.target.checked })} />
@@ -316,6 +390,13 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
               </div>
             </div>
           )}
+        </Modal>
+      )}
+      {editing && member && meals && (
+        <Modal title={slotTitle(member, editing.date, editing.slot)} onClose={() => setEditing(null)} wide>
+          <SlotEditor household={household} member={member} date={editing.date} slot={editing.slot}
+            current={itemsFor(plan!.days.findIndex((d) => d.date === editing.date), editing.slot)}
+            onChanged={reloadMeals} onClose={() => setEditing(null)} />
         </Modal>
       )}
     </section>

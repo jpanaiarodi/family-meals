@@ -3,6 +3,7 @@
 import { json, type Env } from './env';
 import { onRequest as auth } from './api/_middleware';
 import { onRequestGet as me } from './api/me';
+import { onRequestGet as weekMeals } from './api/week';
 import { onRequestGet as household, onRequestPatch as patchHousehold } from './api/household';
 import { onRequestGet as plan } from './api/plan';
 import { onRequestPatch as patchMember } from './api/members/[id]';
@@ -43,6 +44,7 @@ type Handler = (ctx: any) => Promise<Response> | Response;
 const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]][] = [
   ['GET', /^\/api\/me$/, me, []],
   ['GET', /^\/api\/household$/, household, []],
+  ['GET', /^\/api\/week$/, weekMeals, []],
   ['PATCH', /^\/api\/household$/, patchHousehold, []],
   ['GET', /^\/api\/plan$/, plan, []],
   ['PATCH', /^\/api\/members\/(\d+)$/, patchMember, ['id']],

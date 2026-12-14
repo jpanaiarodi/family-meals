@@ -2,7 +2,8 @@
 // minus what the pantry already has. Each row remembers who it's for and why.
 import type { Env } from './env';
 import type { ShoppingItem, ShoppingList } from '../shared/types';
-import { daysIn, weekDates } from './week';
+import { weekDates } from './week';
+import { eligibleDays, mealForDay } from './today';
 import { lunchFactors } from './leftovers';
 
 const WHOLE_UNITS = new Set(['each', 'can', 'box', 'bag', 'tub', 'head', 'loaf', 'pack', 'jar', 'pint', 'block', 'serving']);
@@ -20,7 +21,7 @@ export async function buildList(env: Env, household_id: number, week: string | n
   const week_of = dates[0];
   const db = env.DB;
 
-  const [members, avoids, ingredients, dinners, personal, picks, pantry, existing] = await db.batch([
+  const [members, avoids, ingredients, dinners, personal, picks, pantry, existing, logs] = await db.batch([
     db.prepare('SELECT id FROM members WHERE household_id = ?').bind(household_id),
     db.prepare('SELECT a.member_id, a.tag FROM member_avoids a JOIN members m ON m.id = a.member_id WHERE m.household_id = ?').bind(household_id),
     db.prepare('SELECT id, tags FROM ingredients'),
@@ -31,10 +32,10 @@ export async function buildList(env: Env, household_id: number, week: string | n
         WHERE p.household_id = ? AND p.kind = 'cook' AND p.date BETWEEN ? AND ?`,
     ).bind(household_id, dates[0], dates[6]),
     db.prepare(
-      `SELECT pm.id, pm.member_id, pm.slot, pm.name, pm.usual, pm.days, pmi.ingredient_id, pmi.qty, pmi.unit
+      `SELECT pm.id, pm.member_id, pm.slot, pm.name, pm.usual, pm.days, pm.shop, pm.archived, pmi.ingredient_id, pmi.qty, pmi.unit
          FROM personal_meals pm JOIN members m ON m.id = pm.member_id
-         JOIN personal_meal_ingredients pmi ON pmi.personal_meal_id = pm.id
-        WHERE m.household_id = ? AND pm.shop = 1 AND pm.archived = 0`,
+         LEFT JOIN personal_meal_ingredients pmi ON pmi.personal_meal_id = pm.id
+        WHERE m.household_id = ?`,
     ).bind(household_id),
     db.prepare(
       `SELECT pp.personal_meal_id, pm.member_id, pm.slot FROM personal_picks pp
@@ -43,6 +44,9 @@ export async function buildList(env: Env, household_id: number, week: string | n
     ).bind(household_id, week_of),
     db.prepare('SELECT ingredient_id, status FROM pantry WHERE household_id = ?').bind(household_id),
     db.prepare(`SELECT ingredient_id, checked FROM shopping_items WHERE household_id = ? AND week_of = ? AND source = 'plan'`).bind(household_id, week_of),
+    db.prepare(`SELECT d.member_id, d.date, d.slot, d.action, d.personal_meal_id, d.ingredient_id, d.qty, d.unit
+                  FROM day_log d JOIN members m ON m.id = d.member_id WHERE m.household_id = ? AND d.date BETWEEN ? AND ? ORDER BY d.id`)
+      .bind(household_id, dates[0], dates[6]),
   ]);
 
   const memberIds = (members.results as { id: number }[]).map((m) => m.id);
@@ -73,16 +77,47 @@ export async function buildList(env: Env, household_id: number, week: string | n
     add(d.ingredient_id, d.unit, d.qty * mult, eaters.length ? eaters : memberIds, d.title);
   }
 
-  // Personal meals: each pick covers 2 days of its slot; the usual covers the rest
-  const picked = picks.results as { personal_meal_id: number; member_id: number; slot: string }[];
-  const pickedIds = new Set(picked.map((p) => p.personal_meal_id));
-  const picksIn = (member: number, slot: string) => picked.filter((p) => p.member_id === member && p.slot === slot).length;
-  for (const r of personal.results as { id: number; member_id: number; slot: string; name: string; usual: number; days: string; ingredient_id: number; qty: number; unit: string }[]) {
-    const days = daysIn(r.days);
-    const servings = r.usual
-      ? Math.max(0, days - 2 * picksIn(r.member_id, r.slot))
-      : pickedIds.has(r.id) ? Math.min(2, days) : 0;
-    if (servings > 0) add(r.ingredient_id, r.unit, r.qty * servings, [r.member_id], r.name);
+  // Personal meals, day by day: the usual or this week's picks, then any change made for that day
+  // (skipped, swapped for another meal or a food, or something added)
+  type PRow = { id: number; member_id: number; slot: string; name: string; usual: number; days: string; shop: number; archived: number; ingredient_id: number | null; qty: number; unit: string };
+  const prow = personal.results as PRow[];
+  const meals = new Map<number, { member_id: number; slot: string; name: string; usual: boolean; days: string; shop: boolean; archived: boolean; lines: { ingredient_id: number; qty: number; unit: string }[] }>();
+  for (const r of prow) {
+    if (!meals.has(r.id)) meals.set(r.id, { member_id: r.member_id, slot: r.slot, name: r.name, usual: !!r.usual, days: r.days, shop: !!r.shop, archived: !!r.archived, lines: [] });
+    if (r.ingredient_id != null) meals.get(r.id)!.lines.push({ ingredient_id: r.ingredient_id, qty: r.qty, unit: r.unit });
+  }
+  const pickedIds = new Set((picks.results as { personal_meal_id: number }[]).map((p) => p.personal_meal_id));
+  type Item = { meal?: number; ingredient_id?: number; qty?: number; unit?: string };
+  const buy = (who: number, it: Item) => {
+    if (it.meal != null) {
+      const m = meals.get(it.meal);
+      if (m?.shop) for (const l of m.lines) add(l.ingredient_id, l.unit, l.qty, [who], m.name);
+    } else if (it.ingredient_id && it.qty && it.unit) add(it.ingredient_id, it.unit, it.qty, [who], 'Added for a day');
+  };
+  const dayLogs = logs.results as { member_id: number; date: string; slot: string; action: string; personal_meal_id: number | null; ingredient_id: number | null; qty: number | null; unit: string | null }[];
+  for (const who of memberIds) {
+    dates.forEach((date, day) => {
+      for (const slot of ['breakfast', 'lunch', 'snack', 'dinner']) {
+        let base: Item | null = null;
+        if (slot !== 'dinner') {
+          const inSlot = [...meals.entries()].filter(([, m]) => m.member_id === who && m.slot === slot && !m.archived);
+          const usual = inSlot.find(([, m]) => m.usual);
+          if (usual) {
+            const id = mealForDay(usual[0], inSlot.filter(([id, m]) => !m.usual && pickedIds.has(id)).map(([id]) => id), eligibleDays(usual[1].days), day);
+            if (id != null) base = { meal: id };
+          }
+        }
+        const extras: Item[] = [];
+        for (const l of dayLogs.filter((x) => x.member_id === who && x.date === date && x.slot === slot)) {
+          const it: Item = l.personal_meal_id ? { meal: l.personal_meal_id } : { ingredient_id: l.ingredient_id ?? undefined, qty: l.qty ?? undefined, unit: l.unit ?? undefined };
+          if (l.action === 'skip') base = null;
+          else if (l.action === 'swap') base = it;
+          else extras.push(it);
+        }
+        if (base) buy(who, base);
+        extras.forEach((e) => buy(who, e));
+      }
+    });
   }
 
   // Pantry: skip what you have; low/out items go on the list even if no recipe needs them

@@ -206,6 +206,7 @@ export interface TodayPerson {
   meals: TodayMeal[];
   totals: Macros;
 }
+export interface WeekMeals { week_of: string; days: TodayData[] }
 export interface TodayData { date: string; people: TodayPerson[]; missing_data: number }
 
 // ───────── Editing meals ─────────

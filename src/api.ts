@@ -1,4 +1,4 @@
-import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind, BrickKind } from '../shared/types';
+import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind, BrickKind, WeekMeals } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -43,6 +43,7 @@ const httpApi = {
   swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),
+  week: (week: string) => call<WeekMeals>(`/week?week=${week}`),
   pantry: () => call<PantryItem[]>('/pantry'),
   pantryBulk: (names: string[]) => call<{ matched: string[]; added: string[] }>('/pantry/bulk', { method: 'POST', body: JSON.stringify({ names }) }),
   today: (date: string) => call<TodayData>(`/today?date=${date}`),

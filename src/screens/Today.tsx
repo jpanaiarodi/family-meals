@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { Household, Macros, MealSlot, NutritionRow, PersonalMeal, TodayData } from '../../shared/types';
+import type { Household, Macros, Member, MealSlot, NutritionRow, PersonalMeal, Slot, TodayData } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../icons';
-import { Segmented } from '../components/Segmented';
 import { LogPicker, type Picked } from '../components/LogPicker';
+import { Modal } from '../components/Modal';
+import { PersonSwitch } from '../components/PersonSwitch';
+import { SlotEditor, slotTitle } from '../components/SlotEditor';
 import { fmtDate, localToday, shiftWeek } from '../week';
 import { useWide } from '../useWide';
 
@@ -23,12 +25,14 @@ function Bar({ label, value, target, unit }: { label: string; value: number; tar
 const line = (m: Macros, kcal: boolean) => [`${m.protein} g protein`, `${m.fiber} g fiber`, kcal ? `${m.kcal} kcal` : ''].filter(Boolean).join(' · ');
 
 type DayProps = {
+  household: Household; member: Member;
   person: TodayData['people'][number]; name: string; color?: string; date: string; heading: boolean;
   meals: PersonalMeal[]; foods: NutritionRow[]; missing: number; onChanged: () => void; onError: (m: string) => void;
 };
 
 /** One person's day: their numbers, meals, Change/Undo and extras. */
-function PersonDay({ person, name, color, date, heading, meals, foods, missing, onChanged, onError }: DayProps) {
+function PersonDay({ household, member, person, name, color, date, heading, meals, foods, missing, onChanged, onError }: DayProps) {
+  const [slotOpen, setSlotOpen] = useState<Slot | null>(null);
   const [open, setOpen] = useState<string | null>(null); // which meal's Change panel is open, or 'extra'
   useEffect(() => setOpen(null), [date]);
   const logIt = async (action: 'swap' | 'skip' | 'extra', p: Picked | { slot: MealSlot }) => {
@@ -78,12 +82,17 @@ function PersonDay({ person, name, color, date, heading, meals, foods, missing, 
                 </div>
               )}
             </div>
-            {m.log_id ? (
+            {m.slot !== 'dinner' ? (
+              <button type="button" className="pill" onClick={() => setSlotOpen(m.slot as Slot)} aria-label={`Change ${name}'s ${SLOT[m.slot].toLowerCase()}`}>Change</button>
+            ) : m.log_id ? (
               <button type="button" className="pill" onClick={() => undo(m.log_id!)} aria-label={`Undo: ${m.name}`}>Undo</button>
             ) : open !== `m${i}` && (
               <button type="button" className="pill" onClick={() => setOpen(`m${i}`)} aria-label={`Change ${name}'s ${SLOT[m.slot].toLowerCase()}`}>Change</button>
             )}
           </div>
+        ))}
+        {(['breakfast', 'lunch', 'snack'] as Slot[]).filter((sl) => !person.meals.some((m) => m.slot === sl)).map((sl) => (
+          <button key={sl} type="button" className="addslot" onClick={() => setSlotOpen(sl)}>+ Add {SLOT[sl].toLowerCase()}</button>
         ))}
         {open === 'extra' ? (
           <div className="card">
@@ -96,6 +105,12 @@ function PersonDay({ person, name, color, date, heading, meals, foods, missing, 
         )}
         {person.meals.length === 0 && <div className="card dashed muted">Nothing planned for this day yet.</div>}
       </div>
+      {slotOpen && (
+        <Modal title={slotTitle(member, date, slotOpen)} onClose={() => setSlotOpen(null)} wide>
+          <SlotEditor household={household} member={member} date={date} slot={slotOpen}
+            current={person.meals.filter((m) => m.slot === slotOpen)} onChanged={onChanged} onClose={() => setSlotOpen(null)} />
+        </Modal>
+      )}
     </div>
   );
 }
@@ -116,7 +131,7 @@ export default function Today({ household, meId }: { household: Household; meId:
   }, []);
 
   // Phone: one person at a time. Desktop: everyone side by side.
-  const shown = household.members.filter((m) => wide || String(m.id) === who);
+  const shown = [...household.members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).filter((m) => wide || String(m.id) === who);
   return (
     <section className={wide ? 'widepage' : 'narrow'}>
       <div className="weekbar">
@@ -127,7 +142,7 @@ export default function Today({ household, meId }: { household: Household; meId:
         </div>
         <button className="iconbtn" aria-label="Next day" onClick={() => setDate(shiftWeek(date, 1))}><Icon name="right" /></button>
       </div>
-      {!wide && <Segmented label="Family member" value={who} onChange={setWho} options={household.members.map((m) => ({ id: String(m.id), label: m.name }))} />}
+      {!wide && <PersonSwitch members={household.members} value={Number(who)} onChange={(id) => setWho(String(id))} meId={meId} />}
       {error && <p className="error" role="alert">{error}</p>}
       {wide && data && data.missing_data > 0 && (
         <p className="small notice">Numbers come from the plan, not what was eaten (USDA FoodData Central). {data.missing_data} ingredient{data.missing_data > 1 ? 's have' : ' has'} no nutrition data yet, so totals are low. <a href="#nutrition">Fill them in ›</a></p>
@@ -138,7 +153,7 @@ export default function Today({ household, meId }: { household: Household; meId:
             const person = data.people.find((p) => p.member_id === m.id);
             if (!person) return null;
             return (
-              <PersonDay key={m.id} person={person} name={m.name} color={m.color} date={date} heading={wide}
+              <PersonDay key={m.id} household={household} member={m} person={person} name={m.name} color={m.color} date={date} heading={wide}
                 meals={meals.filter((x) => x.member_id === m.id)} foods={foods} missing={data.missing_data}
                 onChanged={load} onError={setError} />
             );

@@ -175,7 +175,7 @@ export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, 
 }
 
 export function PersonalForm({ meal, member, slot, foods, onFoodAdded, onSaved, onCancel }: {
-  meal?: PersonalMeal; member: Member; slot: Slot; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void; onSaved: () => void; onCancel: () => void;
+  meal?: PersonalMeal; member: Member; slot: Slot; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void; onSaved: (id: number) => void; onCancel: () => void;
 }) {
   const [s, setS] = useState<Slot>(meal?.slot ?? slot);
   const [name, setName] = useState(meal?.name ?? '');
@@ -188,7 +188,7 @@ export function PersonalForm({ meal, member, slot, foods, onFoodAdded, onSaved, 
   const [err, setErr] = useState('');
   const save = async () => {
     const body = { member_id: member.id, slot: s, name, note: note || null, days, usual, shop, tags: tags.split(',').map((t) => t.trim()).filter(Boolean), ingredients: lines };
-    try { if (meal) await api.editPersonal(meal.id, body); else await api.addPersonal(body); onSaved(); } catch (e) { setErr(errText(e)); }
+    try { if (meal) { await api.editPersonal(meal.id, body); onSaved(meal.id); } else onSaved((await api.addPersonal(body)).id); } catch (e) { setErr(errText(e)); }
   };
   return (
     <div className="card form">

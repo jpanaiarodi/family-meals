@@ -566,3 +566,73 @@ h1 { letter-spacing: -.01em; }
 .mealmacros .mm strong { font: 700 18px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; color: var(--ink); }
 .mealmacros .mm .small { margin-left: 4px; }
 .usual .grow, .idea .grow { display: flex; flex-direction: column; gap: 2px; }
+
+/* Nutrition: add a food */
+.addfood { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.addfood .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.addfood input { flex: 1 1 180px; font: 400 15px 'Inter Variable', Inter, sans-serif; padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; background: #FAF9F6; }
+.addfood select { padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; background: #FAF9F6; font: inherit; }
+
+/* Whose meals: avatar switch */
+.personswitch { display: flex; gap: 6px; align-items: center; }
+.personswitch .avatar { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; min-height: 40px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--card); color: var(--body); font: 600 13px 'Inter Variable', Inter, sans-serif; cursor: pointer; }
+.personswitch .avatar.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); color: var(--ink); }
+.personswitch .avatar:not(.on) .dot { opacity: .55; }
+
+/* ---------- Week grid (Plan): everyone's meals, one person at a time ---------- */
+.weekhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; }
+.weekgrid { display: flex; flex-direction: column; gap: 6px; }
+.wg-row { display: grid; grid-template-columns: 96px repeat(7, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.wg-row > span { min-width: 0; display: flex; }
+.wg-day { font-size: 12px; color: var(--muted); padding: 2px 4px; display: block !important; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+.wg-day strong { font: 700 16px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; color: var(--ink); letter-spacing: 0; margin-left: 2px; }
+.wg-day.today, .wg-day.today strong { color: var(--green); }
+.wg-day.past { opacity: .55; }
+.wg-label { flex-direction: column; justify-content: center; font: 700 11px 'Inter Variable', Inter, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.wg-label .small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.wg-row .past { opacity: .55; }
+.wg-row .past:hover { opacity: 1; }
+.wg-row.totals { margin-top: 2px; }
+
+.cell { width: 100%; min-height: 58px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px;
+  padding: 8px 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow);
+  font: 500 13px/17px 'Inter Variable', Inter, sans-serif; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; transition: border-color .12s, background .12s; }
+.cell:hover { border-color: var(--green); }
+.todaycol .cell { border-color: #9FCDB2; }
+.cell.empty { background: transparent; border-style: dashed; box-shadow: none; color: var(--muted); }
+.cell.left { background: #FDF5EC; border-color: #F2D7BC; }
+.cell.changed { background: #EDF6F1; border-color: #BFDCCB; }
+.cellmeal.skip { text-decoration: line-through; color: var(--muted); }
+.cellmeal.changed:not(:first-child) { color: var(--green-ink); }
+.cell.dinner.cook { background: #F1EFFA; border-color: #D6D0EE; }
+.cell.dinner.leftover { background: #FDF5EC; border-color: #F2D7BC; }
+.cell.dinner.free, .cell.dinner.out { background: transparent; box-shadow: none; }
+.cell.dinner.empty { background: transparent; border-style: dashed; box-shadow: none; color: var(--muted); }
+.celltag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--green-bg); color: var(--green-ink); }
+.daytotal { font-size: 11px; line-height: 14px; color: var(--muted); padding: 2px 4px; }
+.daytotal.ok { color: var(--green-ink); font-weight: 600; }
+
+/* Phone / narrow: one card per day */
+.daylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dayblock { padding: 10px 12px; }
+.dayblock.today { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), var(--shadow); }
+.dayblock.past { opacity: .6; }
+.dayhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.dayhead .date span { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.dayblock.today .dayhead .date span { color: var(--green); }
+.dayhead .date strong { font: 700 18px 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif; }
+.dayrow { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: center; padding: 3px 0; }
+.dayrow .slotname { width: auto; }
+.dayrow .cell { min-height: 40px; box-shadow: none; }
+
+/* Change-a-meal pop-up */
+.nowlist { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nowlist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.nowlist .grow { display: flex; flex-direction: column; gap: 2px; }
+.nowlist .skipped { text-decoration: line-through; color: var(--muted); }
+.row.actions.wrap { flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.dinnerlinks { margin-bottom: 12px; align-items: center; }
+.addslot { width: 100%; min-height: 44px; border: 1px dashed var(--line-2); border-radius: var(--radius); background: transparent; color: var(--green); font: 600 14px 'Inter Variable', Inter, sans-serif; cursor: pointer; }
+.addslot:hover { border-color: var(--green); background: var(--green-bg); }
+@container week (min-width: 620px) { .daylist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }

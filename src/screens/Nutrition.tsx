@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { refreshNutrition } from '../macros';
-import type { NutritionRow } from '../../shared/types';
+import { SECTIONS, type NutritionRow } from '../../shared/types';
 import { api, ApiError } from '../api';
 
 const STATUS = { missing: 'Not looked up', none: 'No USDA match', matched: 'Matched', checked: 'Checked ✓' } as const;
@@ -50,6 +50,17 @@ export default function Nutrition() {
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
   const load = () => { refreshNutrition(); return api.nutrition().then(setRows).catch(() => setError('Could not load')); };
+  const [newName, setNewName] = useState('');
+  const [newSection, setNewSection] = useState<string>('Produce');
+  const [query, setQuery] = useState('');
+  const addFood = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newName.trim();
+    if (!name) return;
+    if (rows?.some((r) => r.name.toLowerCase() === name.toLowerCase())) { setQuery(name); setNewName(''); return; }
+    try { await api.addIngredient(name, newSection); setNewName(''); setQuery(name); await load(); lookupAll(); }
+    catch (err) { setError(err instanceof ApiError ? err.message : 'Could not add that food'); }
+  };
   useEffect(() => { load(); }, []);
 
   const lookupAll = async () => {
@@ -74,8 +85,8 @@ export default function Nutrition() {
   const suspect = rows?.filter((r) => r.nutrients_suspect || r.units_suspect.length > 0).length ?? 0;
   return (
     <section className="narrow">
-      <a href="#family" className="back">‹ Family</a>
-      <h1>Nutrition data</h1>
+      <div className="eyebrow">Every food the app knows</div>
+      <h1>Nutrition</h1>
       <p className="small">Each ingredient is matched to a food in USDA FoodData Central, which supplies its protein, fiber and calories. Find a better match at fdc.nal.usda.gov and paste its number to swap it.</p>
       <div className="row actions">
         <button type="button" className="pill on" onClick={lookupAll} disabled={busy || missing === 0}>{busy ? 'Looking up…' : `Look up missing (${missing})`}</button>
@@ -84,7 +95,24 @@ export default function Nutrition() {
       </div>
       {progress && <p className="small" role="status">{progress}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {!rows ? <p className="muted">Loading…</p> : <ul className="list plain-list">{rows.map((r) => <Row key={r.id} r={r} onChange={load} />)}</ul>}
+      <form className="card addfood" onSubmit={addFood}>
+        <strong>Add a food</strong>
+        <div className="row">
+          <label className="sr" htmlFor="food-name">Food name</label>
+          <input id="food-name" value={newName} maxLength={60} onChange={(e) => setNewName(e.target.value)} placeholder="Cottage cheese" />
+          <label className="sr" htmlFor="food-section">Section</label>
+          <select id="food-section" value={newSection} onChange={(e) => setNewSection(e.target.value)}>{SECTIONS.map((s) => <option key={s}>{s}</option>)}</select>
+          <button type="submit" className="pill on" disabled={!newName.trim() || busy}>Add and look up</button>
+        </div>
+        <span className="small">It's looked up in USDA right away, and you can use it in any meal.</span>
+      </form>
+      <div className="addrow">
+        <label className="sr" htmlFor="food-search">Search foods</label>
+        <input id="food-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search foods" />
+      </div>
+      {!rows ? <p className="muted">Loading…</p> : (
+        <ul className="list plain-list">{rows.filter((r) => !query.trim() || r.name.toLowerCase().includes(query.trim().toLowerCase())).map((r) => <Row key={r.id} r={r} onChange={load} />)}</ul>
+      )}
     </section>
   );
 }

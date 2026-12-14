@@ -51,7 +51,7 @@ export function mealForDay(usualId: number | null, pickIds: number[], eligible: 
   if (fromEnd < pickIds.length * 2 && pickIndex >= 0) return pickIds[pickIndex];
   return usualId;
 }
-const eligibleDays = (days: string) => (days === 'weekdays' ? [1, 2, 3, 4, 5] : days === 'weekends' ? [0, 6] : [0, 1, 2, 3, 4, 5, 6]);
+export const eligibleDays = (days: string) => (days === 'weekdays' ? [1, 2, 3, 4, 5] : days === 'weekends' ? [0, 6] : [0, 1, 2, 3, 4, 5, 6]);
 
 export async function today(env: Env, hid: number, date: string): Promise<TodayData> {
   const dates = weekDates(date);
@@ -101,20 +101,43 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
     return { ...count(d.remix_id ? remixOf(d.remix_id) : [], share, ings), note: ps.find((p) => p.member_id === memberId)?.note ?? null };
   };
 
+  /** One of a person's own meals as a row on their day: counted from its ingredients, or leftovers / school lunch. */
+  const personalRow = (meal: PM, slot: MealSlot, m: { id: number; kind: string }, how: { kind: TodayMeal['kind']; log_id: number | null; note?: string }): TodayMeal => {
+    const base = { slot, kind: how.kind, log_id: how.log_id };
+    const lines = linesOf(meal.id);
+    if (lines.length) {
+      const c = count(lines, 1, ings);
+      return { ...base, name: meal.name, note: how.note ?? meal.note, counted: true, macros: c.macros, missing: c.missing };
+    }
+    if (/leftover/i.test(meal.name)) {
+      // From the most recent big-batch dinner before today
+      const src = days.filter((d) => d.cook_twice && d.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (src) {
+        const c = dinnerShare(src, m.id, m.kind);
+        return { ...base, name: `Leftovers: ${src.title}`, note: how.note ?? null, counted: true, macros: c.macros, missing: c.missing };
+      }
+      return { ...base, name: meal.name, note: 'No leftovers yet this week', counted: false, macros: zero(), missing: [] };
+    }
+    if (slot === 'lunch' && schoolItem.has(m.id)) {
+      return { ...base, name: `School lunch: ${schoolItem.get(m.id)}`, note: 'From the school menu', counted: false, macros: zero(), missing: [] };
+    }
+    return { ...base, name: meal.name, note: how.note ?? 'Not counted', counted: false, macros: zero(), missing: [] };
+  };
+
   type Log = { id: number; member_id: number; slot: MealSlot; action: 'swap' | 'skip' | 'extra'; personal_meal_id: number | null; ingredient_id: number | null; qty: number | null; unit: string | null; note: string | null };
   const SLOT_NAME: Record<MealSlot, string> = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' };
   /** Turn a logged swap or extra into a meal row, counting it from USDA data where we can. */
+  const memberOf = (id: number) => (members.results as { id: number; kind: string }[]).find((x) => x.id === id) ?? { id, kind: 'adult' };
   const logged = (l: Log): TodayMeal => {
     const base = { slot: l.slot, kind: l.action as TodayMeal['kind'], log_id: l.id };
     if (l.personal_meal_id) {
       const pm = personal.find((p) => p.id === l.personal_meal_id);
-      const c = count(linesOf(l.personal_meal_id), 1, ings);
-      return { ...base, name: pm?.name ?? 'Meal', note: l.action === 'swap' ? 'Swapped in' : 'Extra', counted: true, macros: c.macros, missing: c.missing };
+      if (pm) return personalRow(pm, l.slot, memberOf(l.member_id), { kind: base.kind, log_id: l.id, note: l.action === 'swap' ? 'Changed for this day' : 'Added' });
     }
     if (l.ingredient_id && l.qty && l.unit) {
       const c = count([{ ingredient_id: l.ingredient_id, qty: l.qty, unit: l.unit }], 1, ings);
       const name = ings.get(l.ingredient_id)?.name ?? 'Food';
-      return { ...base, name: `${name}, ${l.qty} ${l.unit === 'each' ? '' : l.unit}`.trim(), note: l.action === 'swap' ? 'Swapped in' : 'Extra', counted: true, macros: c.macros, missing: c.missing };
+      return { ...base, name: `${name}, ${l.qty} ${l.unit === 'each' ? '' : l.unit}`.trim(), note: l.action === 'swap' ? 'Changed for this day' : 'Added', counted: true, macros: c.macros, missing: c.missing };
     }
     return { ...base, name: l.note ?? 'Something else', note: 'Not counted (no ingredient picked)', counted: false, macros: zero(), missing: [] };
   };
@@ -132,22 +155,7 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
       const id = mealForDay(usual.id, pickIds, eligibleDays(usual.days), day);
       const meal = inSlot.find((p) => p.id === id);
       if (!meal) continue;
-      const lines = linesOf(meal.id);
-      if (lines.length) {
-        const c = count(lines, 1, ings);
-        meals.push({ slot, name: meal.name, note: meal.note, counted: true, macros: c.macros, missing: c.missing, kind: 'planned', log_id: null });
-      } else if (/leftover/i.test(meal.name)) {
-        // Lunch from the most recent cook-twice dinner before today
-        const src = days.filter((d) => d.cook_twice && d.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
-        if (src) {
-          const c = dinnerShare(src, m.id, m.kind);
-          meals.push({ slot, name: `Leftovers: ${src.title}`, note: null, counted: true, macros: c.macros, missing: c.missing, kind: 'planned', log_id: null });
-        } else meals.push({ slot, name: meal.name, note: 'No leftovers yet this week', counted: false, macros: zero(), missing: [], kind: 'planned', log_id: null });
-      } else if (slot === 'lunch' && schoolItem.has(m.id)) {
-        meals.push({ slot, name: `School lunch: ${schoolItem.get(m.id)}`, note: 'From the school menu', counted: false, macros: zero(), missing: [], kind: 'planned', log_id: null });
-      } else {
-        meals.push({ slot, name: meal.name, note: 'Not counted', counted: false, macros: zero(), missing: [], kind: 'planned', log_id: null });
-      }
+      meals.push(personalRow(meal, slot, m, { kind: 'planned', log_id: null }));
     }
     const tonight = days.find((d) => d.date === date);
     if (tonight && tonight.remix_id && (tonight.kind === 'cook' || tonight.kind === 'leftover')) {
@@ -170,6 +178,8 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
       const eaten = logged(l);
       if (l.action === 'swap' && at >= 0) meals[at] = eaten; else meals.push(eaten);
     }
+    const ORDER: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+    meals.sort((a, b) => ORDER.indexOf(a.slot) - ORDER.indexOf(b.slot)); // stable: extras stay after their slot's meal
     const totals = zero();
     for (const x of meals) { totals.kcal += x.macros.kcal; totals.protein += x.macros.protein; totals.fiber += x.macros.fiber; }
     return {

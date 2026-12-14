@@ -4,6 +4,7 @@ import { api, ApiError } from '../api';
 import { Segmented } from '../components/Segmented';
 import { DinnerForm, PersonalForm } from '../components/Editors';
 import { Modal } from '../components/Modal';
+import { PersonSwitch } from '../components/PersonSwitch';
 import { loadNutrition, macrosFor } from '../macros';
 import type { NutritionRow } from '../../shared/types';
 import type { EditableStep } from '../../shared/types';
@@ -144,9 +145,9 @@ const SLOTS: { slot: Slot; label: string }[] = [
 ];
 const DAYS = { daily: 'Every day', weekdays: 'Weekdays', weekends: 'Weekends' } as const;
 
-function MyMeals({ household }: { household: Household }) {
+function MyMeals({ household, meId }: { household: Household; meId: number }) {
   const week = openingWeek();
-  const [who, setWho] = useState(String(household.members[0]?.id ?? ''));
+  const [who, setWho] = useState(String(household.members.some((m) => m.id === meId) ? meId : household.members[0]?.id ?? ''));
   const [meals, setMeals] = useState<PersonalMeal[] | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<{ id?: number; slot: Slot } | null>(null);
@@ -178,8 +179,7 @@ function MyMeals({ household }: { household: Household }) {
   );
   return (
     <>
-      <Segmented label="Family member" value={who} onChange={setWho}
-        options={household.members.map((m) => ({ id: String(m.id), label: m.name }))} />
+      <PersonSwitch members={household.members} value={Number(who)} onChange={(id) => setWho(String(id))} meId={meId} />
       {member && (
         <p className="small">
           {[member.goals.join(' · '), ...member.avoids.map((a) => (a.swap_note ? `no ${a.tag} (${a.swap_note})` : `no ${a.tag}`))].filter(Boolean).join(' · ')}
@@ -238,7 +238,7 @@ function MyMeals({ household }: { household: Household }) {
   );
 }
 
-export default function Meals({ household }: { household: Household }) {
+export default function Meals({ household, meId }: { household: Household; meId: number }) {
   const [tab, setTab] = useState<'dinners' | 'mine'>('dinners');
   return (
     <section className="narrow widen">
@@ -246,7 +246,7 @@ export default function Meals({ household }: { household: Household }) {
       <h1>Meals</h1>
       <Segmented label="Meal type" value={tab} onChange={setTab}
         options={[{ id: 'dinners', label: 'Dinners' }, { id: 'mine', label: 'My meals' }] as const} />
-      {tab === 'dinners' ? <Dinners /> : <MyMeals household={household} />}
+      {tab === 'dinners' ? <Dinners /> : <MyMeals household={household} meId={meId} />}
     </section>
   );
 }
