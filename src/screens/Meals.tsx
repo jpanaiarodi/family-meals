@@ -93,7 +93,7 @@ function Dinners() {
               <span className="small">{m.minutes ? `${m.minutes} min` : ''}{m.remixes.length ? ` · ${m.remixes.length} remix${m.remixes.length > 1 ? 'es' : ''}` : ''}</span>
             </span>
             {m.favorite && <span className="chip peach small">Favorite</span>}
-            {m.good_cook_twice && <span className="chip green small">Cook 2×</span>}
+            {m.good_cook_twice && <span className="chip green small">Big batch</span>}
           </button>
         ))}
       </div>
@@ -102,7 +102,7 @@ function Dinners() {
         <Modal title={editing ? `Edit ${current.name}` : current.name} onClose={close} wide>
           {editing ? form(current) : (
             <div className="bricks">
-              <p className="small">{[current.minutes && `${current.minutes} min`, current.favorite && 'Favorite', current.good_cook_twice && 'Good for cook-twice'].filter(Boolean).join(' · ')}</p>
+              <p className="small">{[current.minutes && `${current.minutes} min`, current.favorite && 'Favorite', current.good_cook_twice && 'Good for a big batch'].filter(Boolean).join(' · ')}</p>
               {current.source_url && <p className="recipelink"><a href={current.source_url} target="_blank" rel="noopener noreferrer">🔗 Recipe link ↗</a></p>}
               {KINDS.map(({ kind, label }) => {
                 const bs = current.bricks.filter((b) => b.kind === kind);

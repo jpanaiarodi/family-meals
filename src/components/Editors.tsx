@@ -127,7 +127,7 @@ export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, 
       <div className="row">
         <label className="field mins">Minutes<input type="number" inputMode="numeric" min={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
         <label className="check"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />Favorite (can run long on weeknights)</label>
-        <label className="check"><input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />Good for cook-twice</label>
+        <label className="check"><input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />Good for a big batch (reheats well)</label>
       </div>
       <p className="small">Pick every swap this dinner can use. The planner chooses one of each kind per night.</p>
       {KINDS.map(({ kind, label }) => (

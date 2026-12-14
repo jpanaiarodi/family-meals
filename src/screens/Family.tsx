@@ -104,7 +104,7 @@ function MemberCard({ m, onSaved }: { m: Member; onSaved: () => void }) {
           <div className="label">Fallbacks</div>
           <p className="fallline">
             {m.fallbacks.length ? m.fallbacks.slice(0, 3).join(' → ') + (m.fallbacks.length > 3 ? ` → +${m.fallbacks.length - 3} more` : '') : 'None yet.'}
-            {' '}<button type="button" className="chip pickchip addchip" onClick={() => setFallOpen(true)}>Edit</button>
+            {' '}<button type="button" className="linkbtn" onClick={() => setFallOpen(true)}>Edit</button>
           </p>
           {fallOpen && (
             <Modal title={`${m.name}'s fallbacks`} onClose={() => setFallOpen(false)}>
