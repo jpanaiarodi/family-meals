@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { BrickFull, BrickKind, CoreMeal, Household, PantryItem, PersonalMeal, Slot } from '../../shared/types';
 import { api, ApiError } from '../api';
-import { Segmented } from '../components/Segmented';
 import { DinnerForm, PersonalForm } from '../components/Editors';
 import { Modal } from '../components/Modal';
 import { PersonSwitch } from '../components/PersonSwitch';
@@ -179,7 +178,10 @@ function MyMeals({ household, meId }: { household: Household; meId: number }) {
   );
   return (
     <>
-      <PersonSwitch members={household.members} value={Number(who)} onChange={(id) => setWho(String(id))} meId={meId} />
+      <div className="mealshead">
+        <h2 className="mealsection">Breakfast, lunch and snacks</h2>
+        <PersonSwitch members={household.members} value={Number(who)} onChange={(id) => setWho(String(id))} meId={meId} />
+      </div>
       {member && (
         <p className="small">
           {[member.goals.join(' · '), ...member.avoids.map((a) => (a.swap_note ? `no ${a.tag} (${a.swap_note})` : `no ${a.tag}`))].filter(Boolean).join(' · ')}
@@ -187,7 +189,7 @@ function MyMeals({ household, meId }: { household: Household; meId: number }) {
       )}
       {error && <p className="error">{error}</p>}
       {!meals ? <p className="muted">Loading…</p> : (
-        <div className="list cols">
+        <div className="list cols cols3">
           {SLOTS.map(({ slot, label }) => {
             const inSlot = mine.filter((m) => m.slot === slot);
             const usual = inSlot.find((m) => m.usual);
@@ -239,14 +241,13 @@ function MyMeals({ household, meId }: { household: Household; meId: number }) {
 }
 
 export default function Meals({ household, meId }: { household: Household; meId: number }) {
-  const [tab, setTab] = useState<'dinners' | 'mine'>('dinners');
   return (
     <section className="narrow widen">
-      <div className="eyebrow">Your rotation</div>
+      <div className="eyebrow">Everything you rotate through</div>
       <h1>Meals</h1>
-      <Segmented label="Meal type" value={tab} onChange={setTab}
-        options={[{ id: 'dinners', label: 'Dinners' }, { id: 'mine', label: 'My meals' }] as const} />
-      {tab === 'dinners' ? <Dinners /> : <MyMeals household={household} meId={meId} />}
+      <MyMeals household={household} meId={meId} />
+      <h2 className="mealsection">Dinners <span className="small">whole family</span></h2>
+      <Dinners />
     </section>
   );
 }

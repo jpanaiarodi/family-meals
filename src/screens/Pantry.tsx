@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { PantryItem, PantryStatus } from '../../shared/types';
 import { api } from '../api';
-import { Segmented } from '../components/Segmented';
 
 const NEXT: Record<string, PantryStatus | null> = { none: 'have', have: 'low', low: 'out', out: null };
 const LABEL: Record<string, string> = { none: '+ Track', have: 'Have', low: 'Low', out: 'Out' };
@@ -9,7 +8,6 @@ const SECTIONS = ['Produce', 'Protein', 'Dairy & eggs', 'Pantry', 'Frozen', 'Oth
 
 export default function Pantry() {
   const [items, setItems] = useState<PantryItem[] | null>(null);
-  const [view, setView] = useState<'mine' | 'all'>('mine');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [bulk, setBulk] = useState('');
@@ -20,13 +18,12 @@ export default function Pantry() {
     if (!names.length) return;
     try {
       const r = await api.pantryBulk(names);
-      setItems(await api.pantry()); setBulk(''); setView('mine');
+      setItems(await api.pantry()); setBulk('');
       setBulkMsg([r.matched.length && `Marked ${r.matched.length} as have`, r.added.length && `added ${r.added.length} new: ${r.added.join(', ')} (under Other)`].filter(Boolean).join('; ') + '.');
     } catch { setError('Could not add those'); }
   };
 
   useEffect(() => { api.pantry().then(setItems).catch(() => setError('Could not load the pantry')); }, []);
-  useEffect(() => { if (items && !items.some((i) => i.status)) setView('all'); }, [items === null]);
 
   const save = async (item: PantryItem, status: PantryStatus | null, use_soon: boolean) => {
     const before = items;
@@ -36,13 +33,15 @@ export default function Pantry() {
   };
 
   const q = query.trim().toLowerCase();
-  const shown = (items ?? []).filter((i) => (view === 'all' || i.status) && (!q || i.name.toLowerCase().includes(q)));
+  // Everything in one list: what you track first in each section, then the rest
+  const shown = (items ?? []).filter((i) => !q || i.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(!!b.status) - Number(!!a.status) || a.name.localeCompare(b.name));
   const soon = (items ?? []).filter((i) => i.use_soon);
   const counts = { low: (items ?? []).filter((i) => i.status === 'low').length, out: (items ?? []).filter((i) => i.status === 'out').length };
 
   return (
     <section className="narrow widen">
-      <div className="eyebrow">Tap the status: have → low → out</div>
+      <div className="eyebrow">Tap + Track on what you keep at home, then tap its status: have → low → out</div>
       <h1>Pantry</h1>
       {soon.length > 0 && (
         <div className="card soon">
@@ -59,8 +58,7 @@ export default function Pantry() {
         <button type="submit" className="pill on" disabled={!bulk.trim()}>Add</button>
       </form>
       {bulkMsg && <p className="small notice" role="status">{bulkMsg}</p>}
-      <Segmented label="Show" value={view} onChange={setView}
-        options={[{ id: 'mine', label: 'My pantry' }, { id: 'all', label: 'All items' }] as const} />
+
       <div className="addrow">
         <label className="sr" htmlFor="pantry-search">Search</label>
         <input id="pantry-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, e.g. eggs" />
@@ -68,7 +66,7 @@ export default function Pantry() {
 
       {!items ? <p className="muted">Loading…</p> : shown.length === 0 ? (
         <div className="card dashed muted">
-          {view === 'mine' ? <>Nothing tracked yet. Switch to <strong>All items</strong> and tap <strong>+ Track</strong> on what you keep at home.</> : 'No matches.'}
+          No matches.
         </div>
       ) : (
         <div className="list masonry">
@@ -77,12 +75,12 @@ export default function Pantry() {
             if (!xs.length) return null;
             return (
               <div key={s}>
-                <div className="grouphead"><span>{s}</span><span>{xs.length}</span></div>
+                <div className="grouphead"><span>{s}</span><span>{xs.filter((i) => i.status).length} tracked</span></div>
                 <ul className="card items pantry">
                   {xs.map((i) => {
                     const st = i.status ?? 'none';
                     return (
-                      <li key={i.ingredient_id}>
+                      <li key={i.ingredient_id} className={i.status ? '' : 'untracked'}>
                         <span className="grow name">{i.name}</span>
                         {i.status && i.status !== 'out' && (
                           <button type="button" className={`soonbtn ${i.use_soon ? 'on' : ''}`} aria-pressed={i.use_soon}

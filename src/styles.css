@@ -636,3 +636,39 @@ h1 { letter-spacing: -.01em; }
 .addslot { width: 100%; min-height: 44px; border: 1px dashed var(--line-2); border-radius: var(--radius); background: transparent; color: var(--green); font: 600 14px 'Inter Variable', Inter, sans-serif; cursor: pointer; }
 .addslot:hover { border-color: var(--green); background: var(--green-bg); }
 @container week (min-width: 620px) { .daylist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+/* What's for dinner: compact, two columns */
+.dinnertop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.batchtoggle.compact { margin: 0; padding: 6px 12px 6px 8px; min-height: 40px; gap: 8px; border-radius: 999px; }
+.batchtoggle.compact input { width: 36px; height: 22px; }
+.batchtoggle.compact input::after { width: 16px; height: 16px; }
+.batchtoggle.compact input:checked::after { transform: translateX(14px); }
+.dinnercols { display: grid; gap: 14px; }
+@media (min-width: 700px) { .dinnercols { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; } }
+.dinnercols h3.label { margin: 0 0 6px; }
+.picklist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.picklist li + li { border-top: 1px solid #EFECE4; }
+.pickrow { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 12px; border: 0; background: transparent;
+  font: 500 14px 'Inter Variable', Inter, sans-serif; color: var(--ink); text-align: left; cursor: pointer; }
+.pickrow:hover:not(:disabled) { background: var(--green-bg); }
+.pickrow .pr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickrow .pr-sub { flex: none; font-size: 12px; color: var(--muted); }
+.pickrow.current { background: var(--green-bg); font-weight: 700; }
+.pickrow.current .pr-sub { color: var(--green-ink); font-weight: 700; }
+.pickrow:disabled:not(.current) { color: var(--muted); cursor: default; }
+.pickrow .chev { color: var(--muted); }
+
+/* Toggles: a compact inline group, not a full-width phone bar */
+.segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--sunk); border-radius: 10px; max-width: 100%; overflow-x: auto; }
+.segmented button { flex: none; min-height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+
+/* Meals: one page */
+.mealshead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; }
+h2.mealsection { font-size: 18px; margin: 0; }
+h2.mealsection .small { font-family: 'Inter Variable', Inter, sans-serif; font-weight: 500; margin-left: 6px; }
+.narrow.widen > h2.mealsection { margin: 28px 0 8px; }
+@media (min-width: 1100px) { .list.cols.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .list.cols.cols3 > p { grid-column: 1 / -1; } }
+
+.items.pantry li.untracked .name { color: var(--muted); }
+.items.pantry li.untracked + li:not(.untracked) { border-top: 2px solid var(--line-2); }
+a.pill { text-decoration: none; }

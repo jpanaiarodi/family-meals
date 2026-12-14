@@ -200,18 +200,18 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
             <span className="spacer" />
             <button type="button" className="pill" onClick={() => setSettings('edit')}><Icon name="settings" size={16} /> Week settings</button>
             {!planned ? (
-              <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Plan my week'}</button>
+              <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Plan dinners'}</button>
             ) : confirming ? (
               <span className="confirm">
-                Replace this week?
+                Replace this week's dinners?
                 <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>Yes, re-plan</button>
                 <button type="button" className="pill" onClick={() => setConfirming(false)}>Keep it</button>
               </span>
             ) : (
-              <button type="button" className="pill" onClick={() => setConfirming(true)} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Re-plan week'}</button>
+              <button type="button" className="pill" onClick={() => setConfirming(true)} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Re-plan dinners'}</button>
             )}
           </div>
-          {!planned && <div className="card dashed muted">Nothing planned yet. <strong>Plan my week</strong> picks dinners from your core 10 using your house rules, writes the Sunday prep list and updates the shopping list.</div>}
+          {!planned && <div className="card dashed muted">No dinners planned yet. <strong>Plan dinners</strong> picks them from your rotation using your house rules, writes the Sunday prep list and updates the shopping list.</div>}
 
           <div className="weekhead">
             <PersonSwitch members={household.members} value={who} onChange={setWho} meId={meId} />
@@ -319,59 +319,65 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
           ) : (
             <>
           {choosing.kind === 'cook' && (
-            <div className="row actions dinnerlinks">
+            <div className="dinnertop">
               <a href={`#recipe-${choosing.date}`} className="pill on"><Icon name="recipe" size={16} /> Open the recipe</a>
-              <span className="small">{choosing.title}</span>
+              <button type="button" className="pill" onClick={() => choose(choosing, 'surprise')}><Icon name="swap" size={16} /> Surprise me</button>
+              <label className="batchtoggle compact" title={choosing.cook_twice ? 'Turn off to cook just tonight; its leftover night becomes a night off' : 'Cook double for leftovers and lunches'}>
+                <input type="checkbox" role="switch" checked={choosing.cook_twice} onChange={(e) => choose(choosing, { big_batch: e.target.checked })} />
+                <span><strong>Big batch</strong> <span className="small">leftovers + lunches</span></span>
+              </label>
             </div>
           )}
-          {choosing.kind === 'cook' && (
-              <label className="batchtoggle">
-                <input type="checkbox" role="switch" checked={choosing.cook_twice} onChange={(e) => choose(choosing, { big_batch: e.target.checked })} />
-                <span className="grow"><strong>Big batch</strong>
-                  <span className="small">{choosing.cook_twice
-                    ? 'Cooks double for leftovers and lunches. Turn off to cook just tonight; its leftover night becomes a night off.'
-                    : 'Cook double: covers lunches, and you can make a later night Leftovers.'}</span></span>
-              </label>
-            )}
-            <div className="pickopts">
-              {choosing.kind === 'cook' && <button type="button" className="pill" onClick={() => choose(choosing, 'surprise')}><Icon name="swap" size={16} /> Surprise me</button>}
-            </div>
-            <div className="label">Not cooking</div>
-            <div className="offpick">
-              {(() => {
-                const src = plan?.days.filter((x) => x.kind === 'cook' && x.date < choosing.date).at(-1);
-                return (
-                  <button type="button" className={`pickbtn${choosing.kind === 'leftover' ? ' current' : ''}`} disabled={!src || choosing.kind === 'leftover'}
-                    onClick={() => choose(choosing, { leftovers: true })}>
-                    <strong>♻️ Leftovers</strong>
-                    <span className="small">{choosing.kind === 'leftover' ? 'On the plan now' : src ? `From ${fmt(src.date, { weekday: 'long' })}: ${src.title} (cooks double)` : 'Nothing cooked earlier this week'}</span>
-                  </button>
-                );
-              })()}
-              {OFF_KINDS.map((k) => {
-                const now = (choosing.kind === 'free' || choosing.kind === 'out') && (choosing.off ?? 'fend') === k;
-                return (
-                  <button key={k} type="button" className={`pickbtn${now ? ' current' : ''}`} disabled={now} onClick={() => choose(choosing, { off: k })}>
-                    <strong>{OFF_NIGHTS[k].emoji} {OFF_NIGHTS[k].label}</strong><span className="small">{now ? 'On the plan now' : OFF_NIGHTS[k].note}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="label">Cook</div>
-            {!dinners ? <p className="muted">Loading…</p> : (
-              <ul className="pickgrid">
-                {dinners.map((m) => (
-                  <li key={m.id}>
-                    <button type="button" className={`pickbtn${choosing.kind === 'cook' && choosing.core_meal === m.name ? ' current' : ''}`}
-                      onClick={() => setVersion({ meal: m.id, bricks: {} })}>
-                      <strong>{m.name} <span className="chev" aria-hidden="true">›</span></strong>
-                      <span className="small">{[m.minutes != null && `${m.minutes} min`, m.favorite && 'Favorite', choosing.kind === 'cook' && choosing.core_meal === m.name && 'On the plan now'].filter(Boolean).join(' · ')}</span>
-                    </button>
-                  </li>
-                ))}
+          <div className="dinnercols">
+            <section>
+              <h3 className="label">Not cooking</h3>
+              <ul className="picklist">
+                {(() => {
+                  const src = plan?.days.filter((x) => x.kind === 'cook' && x.date < choosing.date).at(-1);
+                  const now = choosing.kind === 'leftover';
+                  return (
+                    <li>
+                      <button type="button" className={`pickrow${now ? ' current' : ''}`} disabled={!src || now} onClick={() => choose(choosing, { leftovers: true })}
+                        title={src ? `${src.title} cooks double` : undefined}>
+                        <span className="pr-name">♻️ Leftovers</span>
+                        <span className="pr-sub">{now ? 'Now' : src ? `from ${fmt(src.date, { weekday: 'short' })}` : 'nothing earlier'}</span>
+                      </button>
+                    </li>
+                  );
+                })()}
+                {OFF_KINDS.map((k) => {
+                  const now = (choosing.kind === 'free' || choosing.kind === 'out') && (choosing.off ?? 'fend') === k;
+                  return (
+                    <li key={k}>
+                      <button type="button" className={`pickrow${now ? ' current' : ''}`} disabled={now} onClick={() => choose(choosing, { off: k })} title={OFF_NIGHTS[k].note}>
+                        <span className="pr-name">{OFF_NIGHTS[k].emoji} {OFF_NIGHTS[k].label}</span>
+                        {now && <span className="pr-sub">Now</span>}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
-            )}
-            <p className="small">Tap a dinner to choose its version. Anything left on 🎲 Surprise me is picked by your usual rules.</p>
+            </section>
+            <section>
+              <h3 className="label">Cook</h3>
+              {!dinners ? <p className="muted">Loading…</p> : (
+                <ul className="picklist">
+                  {dinners.map((m) => {
+                    const now = choosing.kind === 'cook' && choosing.core_meal === m.name;
+                    return (
+                      <li key={m.id}>
+                        <button type="button" className={`pickrow${now ? ' current' : ''}`} onClick={() => setVersion({ meal: m.id, bricks: {} })}>
+                          <span className="pr-name">{m.name}</span>
+                          <span className="pr-sub">{now ? 'Now' : m.minutes != null ? `${m.minutes} min` : ''}</span>
+                          <span className="chev" aria-hidden="true">›</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
             </>
           )}
         </Modal>
@@ -383,9 +389,9 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
           ) : (
             <div>
               <p>Saved. New weeks plan this way from now on.</p>
-              <p className="small">This week's plan hasn't changed. Re-plan it to use the new settings? Anything you picked by hand gets replaced.</p>
+              <p className="small">This week's dinners haven't changed. Re-plan them to use the new settings? Dinners you picked by hand get replaced.</p>
               <div className="row actions">
-                <button type="button" className="pill on" onClick={() => { setSettings(null); planWeek(); }}>Re-plan this week</button>
+                <button type="button" className="pill on" onClick={() => { setSettings(null); planWeek(); }}>Re-plan dinners</button>
                 <button type="button" className="pill" onClick={() => setSettings(null)}>Keep this week</button>
               </div>
             </div>
