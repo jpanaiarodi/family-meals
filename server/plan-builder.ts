@@ -92,11 +92,11 @@ async function remixId(env: Env, d: PickedDinner): Promise<number> {
   return row!.id;
 }
 
-type Existing = { id: number; date: string; kind: string; cook_twice: number; core_meal_id: number | null;
+type Existing = { id: number; date: string; kind: string; cook_twice: number; leftover_of: number | null; core_meal_id: number | null;
   protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
 
 /** For one day: cook a dinner you picked (pick = core meal id), have leftovers, or a night off of some kind. */
-export interface DayChoice { pick?: number; off?: OffKind; leftovers?: boolean }
+export interface DayChoice { pick?: number; off?: OffKind; leftovers?: boolean; batch?: boolean }
 
 /**
  * Plan a whole week, or (with onlyDate) change one day and keep the rest:
@@ -109,7 +109,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
   const db = env.DB;
 
   const existing = (await db.prepare(
-    `SELECT p.id, p.date, p.kind, p.cook_twice, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id
+    `SELECT p.id, p.date, p.kind, p.cook_twice, p.leftover_of, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id
        FROM plan_days p LEFT JOIN remixes r ON r.id = p.remix_id WHERE p.household_id = ? AND p.date BETWEEN ? AND ?`,
   ).bind(hid, dates[0], dates[6]).all<Existing>()).results;
 
@@ -144,14 +144,21 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
       layout[t] = { kind: 'leftover', twice: false, leftoverOf: s };
     }
     else if (choice?.pick != null) layout[t] = { kind: 'cook', twice: target?.kind === 'cook' && !!target.cook_twice, leftoverOf: null };
+    else if (choice?.batch !== undefined) {
+      // Big batch on/off for a cook night; off also frees its leftover nights
+      if (!target || target.kind !== 'cook') throw new Error('Only a night you cook can be a big batch');
+      layout[t] = { ...layout[t], twice: choice.batch };
+      if (!choice.batch) existing.forEach((e) => { if (e.leftover_of === target.id) layout[dates.indexOf(e.date)] = { kind: 'free', twice: false, leftoverOf: null }; });
+    }
   }
+  const batchOnly = !!onlyDate && choice?.batch !== undefined;
 
   const usedMealIds = new Set<number>();
   const usedVeg = new Set<number>();
   const chosen: (PickedDinner | null)[] = dates.map(() => null);
   if (onlyDate) {
     existing.forEach((e) => {
-      if (e.kind !== 'cook' || e.date === onlyDate) return;
+      if (e.kind !== 'cook' || (e.date === onlyDate && !batchOnly)) return;
       const d = asDinner(e); const i = dates.indexOf(e.date);
       if (d && i >= 0) { chosen[i] = d; usedMealIds.add(d.meal.id); if (d.bricks.veg) usedVeg.add(d.bricks.veg.id); }
     });
@@ -160,7 +167,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
   }
 
   // Cook-twice nights first so they get the meals that reheat well
-  const order = layout.map((l, i) => i).filter((i) => layout[i].kind === 'cook' && (!onlyDate || dates[i] === onlyDate))
+  const order = layout.map((l, i) => i).filter((i) => !batchOnly && layout[i].kind === 'cook' && (!onlyDate || dates[i] === onlyDate))
     .sort((a, b) => Number(layout[b].twice) - Number(layout[a].twice));
   let longUsed = chosen.some((d, i) => d && i >= 1 && i <= 5 && (d.meal.minutes ?? 0) > ctx.settings.weeknight_max_min);
   for (const i of order) {
@@ -193,7 +200,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
   for (const i of order) if (chosen[i]) remixFor.set(i, await remixId(env, chosen[i]!));
 
   const writes: D1PreparedStatement[] = [];
-  const touch = onlyDate ? [dates.indexOf(onlyDate)] : dates.map((_, i) => i);
+  const touch = batchOnly ? [] : onlyDate ? [dates.indexOf(onlyDate)] : dates.map((_, i) => i);
   for (const i of touch) {
     const old = existing.find((e) => e.date === dates[i]);
     if (old) writes.push(db.prepare('DELETE FROM plates WHERE plan_day_id = ?').bind(old.id));
@@ -246,7 +253,16 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
     }
   }
   // A swapped cook-twice night: its leftover night follows the new meal
-  if (onlyDate && choice?.off) {
+  if (batchOnly) {
+    const off = isOffKind(ctx.settings.off_night) ? ctx.settings.off_night : 'fend';
+    await db.batch([
+      db.prepare('UPDATE plan_days SET cook_twice = ? WHERE household_id = ? AND date = ?').bind(choice!.batch ? 1 : 0, hid, onlyDate),
+      ...(choice!.batch ? [] : [db.prepare(
+        `UPDATE plan_days SET kind = 'free', remix_id = NULL, leftover_of = NULL, off_kind = ?
+          WHERE household_id = ? AND leftover_of = (SELECT id FROM plan_days WHERE household_id = ? AND date = ?)`,
+      ).bind(off, hid, hid, onlyDate)]),
+    ]);
+  } else if (onlyDate && choice?.off) {
     // A cook-twice night that's now a night off: its leftover nights become nights off too
     await db.prepare(
       `UPDATE plan_days SET kind = 'free', remix_id = NULL, leftover_of = NULL, off_kind = ?

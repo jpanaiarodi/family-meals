@@ -99,7 +99,7 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
     setChoosing(d);
     if (!dinners) api.meals().then(setDinners).catch(() => setError('Could not load your dinners'));
   };
-  const choose = (d: PlanDay, c: { core_meal_id: number } | { off: OffKind } | { leftovers: true } | 'surprise') => {
+  const choose = (d: PlanDay, c: { core_meal_id: number } | { off: OffKind } | { leftovers: true } | { big_batch: boolean } | 'surprise') => {
     setChoosing(null);
     run(d.date, () => (c === 'surprise' ? api.swapDay(d.date) : api.setDay(d.date, c)));
   };
@@ -165,7 +165,7 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
                   {(d.kind === 'free' || d.kind === 'out') && <div className="sub">{OFF_NIGHTS[d.off ?? 'fend'].note}</div>}
                 </div>
                 <div className="dayside">
-                  {d.cook_twice && <span className="chip green small">Cook 2×</span>}
+                  {d.cook_twice && <span className="chip green small">Big batch</span>}
                   {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
                   <div className="dayactions">
                     {d.kind === 'cook' && <>
@@ -201,6 +201,15 @@ export default function Plan({ household, onSettingsSaved }: { household: Househ
       )}
       {choosing && (
         <Modal title={`${fmt(choosing.date, { weekday: 'long', month: 'short', day: 'numeric' })}: what's for dinner?`} onClose={() => setChoosing(null)} wide>
+          {choosing.kind === 'cook' && (
+            <label className="batchtoggle">
+              <input type="checkbox" role="switch" checked={choosing.cook_twice} onChange={(e) => choose(choosing, { big_batch: e.target.checked })} />
+              <span className="grow"><strong>Big batch</strong>
+                <span className="small">{choosing.cook_twice
+                  ? 'Cooks double for leftovers and lunches. Turn off to cook just tonight; its leftover night becomes a night off.'
+                  : 'Cook double: covers lunches, and you can make a later night Leftovers.'}</span></span>
+            </label>
+          )}
           <div className="pickopts">
             {choosing.kind === 'cook' && <button type="button" className="pill" onClick={() => choose(choosing, 'surprise')}><Icon name="swap" size={16} /> Surprise me</button>}
           </div>

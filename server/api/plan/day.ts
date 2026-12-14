@@ -4,13 +4,15 @@ import { isOffKind } from '../../../shared/types';
 
 // POST /api/plan/day { date, core_meal_id } → cook that dinner that day
 //                    { date, leftovers: true } → leftovers from the latest dinner earlier that week
+//                    { date, big_batch: true | false } → cook double (or not); off frees its leftover nights
 //                    { date, off: 'out' | 'order' | 'fridge' | 'fend' } → not cooking
 export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, data, request }) => {
-  const body = (await request.json().catch(() => ({}))) as { date?: unknown; core_meal_id?: unknown; off?: unknown; leftovers?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { date?: unknown; core_meal_id?: unknown; off?: unknown; leftovers?: unknown; big_batch?: unknown };
   if (typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: 'date required' }, 400);
   const hid = data.user.household_id;
   let choice: DayChoice;
-  if (body.leftovers === true) choice = { leftovers: true };
+  if (typeof body.big_batch === 'boolean') choice = { batch: body.big_batch };
+  else if (body.leftovers === true) choice = { leftovers: true };
   else if (body.off !== undefined) {
     if (!isOffKind(body.off)) return json({ error: 'Unknown kind of night' }, 400);
     choice = { off: body.off };

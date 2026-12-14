@@ -14,15 +14,24 @@ const TAG_WORDS: Record<string, RegExp> = {
 
 export class RecipeError extends Error {}
 
+/** "Makes enough for tonight, 2 leftover nights and 4 lunches (Jaime)" */
+function batchNote(leftovers: number, lunch?: { lunches: number; who: string[] }) {
+  const parts = [
+    leftovers === 1 ? 'a leftover night' : leftovers > 1 ? `${leftovers} leftover nights` : '',
+    lunch && lunch.lunches ? `${lunch.lunches} lunch${lunch.lunches > 1 ? 'es' : ''} (${lunch.who.join(', ')})` : '',
+  ].filter(Boolean);
+  return parts.length ? `Makes enough for tonight${parts.length > 1 ? ', ' : ' and '}${parts.join(' and ')}` : null;
+}
+
 export async function buildRecipe(env: Env, hid: number, date: string): Promise<Recipe> {
   const db = env.DB;
   const day = await db.prepare(
-    `SELECT p.id, p.kind, p.cook_twice, r.id AS remix_id, r.title, r.steps, r.core_meal_id,
+    `SELECT p.id, p.kind, p.cook_twice, (SELECT COUNT(*) FROM plan_days lo WHERE lo.leftover_of = p.id) AS leftovers, r.id AS remix_id, r.title, r.steps, r.core_meal_id,
             r.protein_id, r.veg_id, r.flavor_id, r.carb_id, c.name AS core_meal, c.minutes
        FROM plan_days p JOIN remixes r ON r.id = p.remix_id JOIN core_meals c ON c.id = r.core_meal_id
       WHERE p.household_id = ? AND p.date = ?`,
   ).bind(hid, date).first<{
-    id: number; kind: string; cook_twice: number; remix_id: number; title: string | null; steps: string | null; core_meal_id: number;
+    id: number; kind: string; cook_twice: number; leftovers: number; remix_id: number; title: string | null; steps: string | null; core_meal_id: number;
     protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null; core_meal: string; minutes: number | null;
   }>();
   if (!day) throw new RecipeError('No dinner planned that night');
@@ -55,7 +64,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
 
   // Ingredients, doubled on cook-twice nights, with a note for anyone who avoids one
   const lunch = day.cook_twice ? (await lunchFactors(env, hid, date)).get(date) : undefined;
-  const mult = day.cook_twice ? 2 + (lunch?.factor ?? 0) : 1;
+  const mult = 1 + day.leftovers + (lunch?.factor ?? 0);
   const ingredients = ingRows.map((r) => {
     const tags: string[] = JSON.parse(r.tags || '[]');
     const notes = avoid.filter((a) => tags.includes(a.tag)).map((a) => `${people.find((p) => p.id === a.member_id)?.name}: ${swapText(a)}`);
@@ -120,7 +129,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
     date, remix_id: day.remix_id, title: day.title ?? day.core_meal, core_meal: day.core_meal, minutes: day.minutes,
     cook_twice: !!day.cook_twice, custom, ingredients, steps,
     plates: [...plateNote].filter(([, note]) => note).map(([member_id, note]) => ({ member_id, note })),
-    batch_note: day.cook_twice ? `Makes enough for tonight, a leftover night${lunch ? ` and ${lunch.lunches} lunch${lunch.lunches > 1 ? 'es' : ''} (${lunch.who.join(', ')})` : ''}` : null,
+    batch_note: batchNote(day.leftovers, day.cook_twice ? lunch : undefined),
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])
       .map((r) => ({ member_id: r.member_id, thumbs: (r.thumbs as Rating['thumbs']) ?? null, ate_it: !!r.ate_it })),
   };
