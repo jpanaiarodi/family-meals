@@ -3,6 +3,7 @@ import type { EditableStep, Household, Recipe as RecipeT, RecipeStep } from '../
 import { api, ApiError } from '../api';
 import { Segmented } from '../components/Segmented';
 import { Timer } from '../components/Timer';
+import { Icon } from '../icons';
 import { fmtDate } from '../week';
 import { useWide } from '../useWide';
 
@@ -109,6 +110,59 @@ function Editor({ recipe, onSaved, onCancel }: { recipe: RecipeT; onSaved: () =>
   );
 }
 
+/** Everyone's plate tonight: their note (editable) and their share of the numbers. */
+function Plates({ recipe, household, onChanged }: { recipe: RecipeT; household: Household; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [err, setErr] = useState('');
+  if (!recipe.plates.length) return null;
+  const start = () => { setNotes(Object.fromEntries(recipe.plates.map((p) => [p.member_id, p.note]))); setEditing(true); setErr(''); };
+  const save = async () => {
+    try {
+      for (const p of recipe.plates) if ((notes[p.member_id] ?? '') !== p.note) await api.editPlate(recipe.date, p.member_id, notes[p.member_id] ?? '');
+      setEditing(false); onChanged();
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save'); }
+  };
+  return (
+    <section className="plateshead">
+      <div className="row between"><h2>Everyone's plate</h2>
+        {!editing && <button type="button" className="pill" onClick={start}><Icon name="edit" size={14} /> Edit</button>}</div>
+      <ul className="card plates recipeplates">
+        {recipe.plates.map((p) => {
+          const m = household.members.find((x) => x.id === p.member_id);
+          const kcal = m?.show_calories !== false;
+          return (
+            <li key={p.member_id}>
+              <span className="dot" style={{ background: m?.color }} aria-hidden="true">{m?.name[0]}</span>
+              <span className="grow">
+                <strong>{m?.name}</strong>
+                {editing ? (
+                  <input aria-label={`${m?.name}'s plate`} value={notes[p.member_id] ?? ''} maxLength={200}
+                    onChange={(e) => setNotes((n) => ({ ...n, [p.member_id]: e.target.value }))} />
+                ) : p.note && <span>{p.note}</span>}
+                {p.macros && (
+                  <span className="small macros">
+                    {p.macros.protein} g protein · {p.macros.fiber} g fiber{kcal ? ` · ${p.macros.kcal} kcal` : ''}
+                    {p.missing > 0 && ` (${p.missing} food${p.missing > 1 ? 's' : ''} not counted yet)`}
+                  </span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {editing && (
+        <>
+          <p className="small">Changes are for tonight only. Swapping or re-planning this night writes fresh notes from everyone's goals.</p>
+          {err && <p className="error" role="alert">{err}</p>}
+          <div className="row actions"><button type="button" className="pill on" onClick={save}>Save</button><button type="button" className="pill" onClick={() => setEditing(false)}>Cancel</button></div>
+        </>
+      )}
+      {!editing && <p className="small">One dinner, not a whole day. Amounts are each person's share of a single night.</p>}
+    </section>
+  );
+}
+
 export default function Recipe({ date, household }: { date: string; household: Household }) {
   const [recipe, setRecipe] = useState<RecipeT | null>(null);
   const [error, setError] = useState('');
@@ -146,14 +200,6 @@ export default function Recipe({ date, household }: { date: string; household: H
           </div>
 
           {recipe.batch_note && <p className="small">{recipe.batch_note}. Amounts are scaled to match.</p>}
-          {recipe.plates.length > 0 && (
-            <ul className="card plates recipeplates" aria-label="Everyone's plate">
-              {recipe.plates.map((p) => {
-                const m = household.members.find((x) => x.id === p.member_id);
-                return <li key={p.member_id}><span className="dot" style={{ background: m?.color }} aria-hidden="true">{m?.name[0]}</span><span><strong>{m?.name}</strong> {p.note}</span></li>;
-              })}
-            </ul>
-          )}
           {editing ? (
             <Editor recipe={recipe} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />
           ) : (
@@ -178,6 +224,7 @@ export default function Recipe({ date, household }: { date: string; household: H
                   ))}
                   {recipe.ingredients.length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
                 </ul>
+                {wide && <Plates recipe={recipe} household={household} onChanged={load} />}
                 </aside>
               )}
               {(wide || view === 'steps') && (
@@ -198,6 +245,7 @@ export default function Recipe({ date, household }: { date: string; household: H
                 </div>
               )}
               </div>
+              {!wide && <Plates recipe={recipe} household={household} onChanged={load} />}
 
               <section className="card rating">
                 <h2>How was it?</h2>

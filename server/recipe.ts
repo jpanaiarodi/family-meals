@@ -4,6 +4,7 @@
 import type { Env } from './env';
 import type { BrickKind, Callout, EditableStep, Rating, Recipe, RecipeStep } from '../shared/types';
 import { lunchFactors } from './leftovers';
+import { count } from './today';
 
 const KINDS: BrickKind[] = ['protein', 'veg', 'flavor', 'carb'];
 // Words in a step that mean an avoided food is involved, beyond ingredient tags
@@ -13,6 +14,26 @@ const TAG_WORDS: Record<string, RegExp> = {
 };
 
 export class RecipeError extends Error {}
+
+/** Each person's plate tonight: their note, and their share of one dinner's nutrition (by plate portion). */
+function plateMacros(
+  people: { id: number; kind: string; track_numbers: number }[],
+  plates: { member_id: number; note: string | null; portion: number }[],
+  rows: { ingredient_id: number; name: string; nutrients: string | null; unit_grams: string; qty: number; unit: string }[],
+) {
+  const ings = new Map(rows.map((r) => [r.ingredient_id, { name: r.name, nutrients: r.nutrients ? JSON.parse(r.nutrients) : null, unit_grams: JSON.parse(r.unit_grams || '{}') }]));
+  const lines = rows.map((r) => ({ ingredient_id: r.ingredient_id, qty: r.qty, unit: r.unit }));
+  const portion = (p: { id: number; kind: string }) => plates.find((x) => x.member_id === p.id)?.portion ?? (p.kind === 'child' ? 0.6 : 1);
+  const total = people.reduce((s, p) => s + portion(p), 0) || 1;
+  return people.filter((p) => plates.some((x) => x.member_id === p.id)).map((p) => {
+    const c = count(lines, portion(p) / total, ings);
+    return {
+      member_id: p.id, note: plates.find((x) => x.member_id === p.id)?.note ?? '',
+      macros: p.track_numbers ? { kcal: Math.round(c.macros.kcal), protein: Math.round(c.macros.protein), fiber: Math.round(c.macros.fiber) } : null,
+      missing: c.missing.length,
+    };
+  });
+}
 
 /** "Makes enough for tonight, 2 leftover nights and 4 lunches (Jaime)" */
 function batchNote(leftovers: number, lunch?: { lunches: number; who: string[] }) {
@@ -43,18 +64,18 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
     db.prepare('SELECT seq, brick_kind, title, text, timer_min FROM core_meal_steps WHERE core_meal_id = ? ORDER BY seq').bind(day.core_meal_id),
     db.prepare(`SELECT s.brick_id, b.kind, s.core_meal_id, s.title, s.text, s.timer_min FROM brick_steps s JOIN bricks b ON b.id = s.brick_id
                 WHERE s.brick_id IN (${ph}) AND s.core_meal_id IN (0, ?)`).bind(...brickIds, day.core_meal_id),
-    db.prepare(`SELECT bi.brick_id, i.name, i.tags, bi.qty, bi.unit FROM brick_ingredients bi JOIN ingredients i ON i.id = bi.ingredient_id
+    db.prepare(`SELECT bi.brick_id, bi.ingredient_id, i.name, i.tags, i.nutrients, i.unit_grams, bi.qty, bi.unit FROM brick_ingredients bi JOIN ingredients i ON i.id = bi.ingredient_id
                 WHERE bi.brick_id IN (${ph}) ORDER BY i.aisle, i.name`).bind(...brickIds),
-    db.prepare('SELECT member_id, note FROM plates WHERE plan_day_id = ?').bind(day.id),
-    db.prepare('SELECT id, name, kind FROM members WHERE household_id = ? ORDER BY id').bind(hid),
+    db.prepare('SELECT member_id, note, portion FROM plates WHERE plan_day_id = ?').bind(day.id),
+    db.prepare('SELECT id, name, kind, track_numbers FROM members WHERE household_id = ? ORDER BY id').bind(hid),
     db.prepare('SELECT a.member_id, a.tag, a.swap_note FROM member_avoids a JOIN members m ON m.id = a.member_id WHERE m.household_id = ?').bind(hid),
     db.prepare('SELECT member_id, thumbs, ate_it FROM ratings WHERE remix_id = ? AND date = ?').bind(day.remix_id, date),
   ]);
 
-  const people = members.results as { id: number; name: string; kind: 'adult' | 'child' }[];
+  const people = members.results as { id: number; name: string; kind: 'adult' | 'child'; track_numbers: number }[];
   const avoid = avoids.results as { member_id: number; tag: string; swap_note: string | null }[];
   const plateNote = new Map((plates.results as { member_id: number; note: string | null }[]).map((p) => [p.member_id, p.note ?? '']));
-  const ingRows = ings.results as { brick_id: number; name: string; tags: string; qty: number; unit: string }[];
+  const ingRows = ings.results as { brick_id: number; ingredient_id: number; name: string; tags: string; nutrients: string | null; unit_grams: string; qty: number; unit: string }[];
   const tagsByBrick = new Map<number, Set<string>>();
   for (const r of ingRows) for (const t of JSON.parse(r.tags || '[]') as string[]) {
     if (!tagsByBrick.has(r.brick_id)) tagsByBrick.set(r.brick_id, new Set());
@@ -128,7 +149,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   return {
     date, remix_id: day.remix_id, title: day.title ?? day.core_meal, core_meal: day.core_meal, minutes: day.minutes,
     cook_twice: !!day.cook_twice, custom, ingredients, steps,
-    plates: [...plateNote].filter(([, note]) => note).map(([member_id, note]) => ({ member_id, note })),
+    plates: plateMacros(people, plates.results as { member_id: number; note: string | null; portion: number }[], ingRows),
     batch_note: batchNote(day.leftovers, day.cook_twice ? lunch : undefined),
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])
       .map((r) => ({ member_id: r.member_id, thumbs: (r.thumbs as Rating['thumbs']) ?? null, ate_it: !!r.ate_it })),

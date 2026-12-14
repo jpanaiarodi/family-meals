@@ -38,6 +38,8 @@ const httpApi = {
   setDay: (date: string, choice: { core_meal_id: number } | { off: OffKind } | { leftovers: true } | { big_batch: boolean }) =>
     call<{ ok: true }>('/plan/day', { method: 'POST', body: JSON.stringify({ date, ...choice }) }),
   saveSettings: (s: Partial<HouseholdSettings>) => call<{ ok: true }>('/household', { method: 'PATCH', body: JSON.stringify(s) }),
+  editPlate: (date: string, member_id: number, note: string) =>
+    call<{ ok: true }>('/plan/plate', { method: 'PATCH', body: JSON.stringify({ date, member_id, note }) }),
   swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),

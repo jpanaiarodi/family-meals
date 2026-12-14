@@ -13,7 +13,7 @@ const zero = (): Macros => ({ kcal: 0, protein: 0, fiber: 0 });
 const round = (m: Macros): Macros => ({ kcal: Math.round(m.kcal), protein: Math.round(m.protein), fiber: Math.round(m.fiber) });
 
 /** Macros for some ingredient lines times a factor; names of anything we can't count yet. */
-function count(lines: Line[], factor: number, ings: Map<number, Ing>): { macros: Macros; missing: string[] } {
+export function count(lines: Line[], factor: number, ings: Map<number, Ing>): { macros: Macros; missing: string[] } {
   const macros = zero(); const missing: string[] = [];
   for (const l of lines) {
     const ing = ings.get(l.ingredient_id);
