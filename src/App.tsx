@@ -15,7 +15,7 @@ import SchoolLunch from './screens/SchoolLunch';
 
 const TABS = [
   { id: 'plan', label: 'Week' },
-  { id: 'meals', label: 'Recipes' },
+  { id: 'meals', label: 'Meal Bank' },
   { id: 'shop', label: 'Shop' },
   { id: 'pantry', label: 'Pantry' },
   { id: 'nutrition', label: 'Nutrition' },

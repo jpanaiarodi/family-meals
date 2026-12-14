@@ -244,7 +244,7 @@ export default function Meals({ household, meId }: { household: Household; meId:
   return (
     <section className="narrow widen">
       <div className="eyebrow">Everything you rotate through</div>
-      <h1>Meals</h1>
+      <h1>Meal Bank</h1>
       <MyMeals household={household} meId={meId} />
       <h2 className="mealsection">Dinners <span className="small">whole family</span></h2>
       <Dinners />

@@ -93,7 +93,7 @@ export function SlotEditor({ household, member, date, slot, current, onChanged, 
         {main && main.kind !== 'skip' && <button type="button" className="pill" onClick={() => log('skip')}>Skip it</button>}
         <button type="button" className="linkbtn" onClick={() => setAll(!all)}>{all ? `Only ${LABEL[slot].toLowerCase()}s` : 'Show all their meals'}</button>
       </div>
-      <p className="small">Changes are for {day} only. To change what's usual, edit the meal in Meals.</p>
+      <p className="small">Changes are for {day} only. To change what's usual, edit the meal in the Meal Bank.</p>
       {err && <p className="error" role="alert">{err}</p>}
     </div>
   );
