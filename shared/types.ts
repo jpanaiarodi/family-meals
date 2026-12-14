@@ -69,6 +69,8 @@ export interface MemberPatch {
   target_protein_g?: number | null;
   target_fiber_g?: number | null;
   target_kcal?: number | null;
+  safe_foods?: string[];   // replaces the whole list
+  fallbacks?: string[];    // in the order to offer them
 }
 
 // ───────── Meal library ─────────

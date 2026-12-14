@@ -3,6 +3,7 @@ import type { BrickFull, BrickKind, CoreMeal, Household, PantryItem, PersonalMea
 import { api, ApiError } from '../api';
 import { Segmented } from '../components/Segmented';
 import { DinnerForm, PersonalForm } from '../components/Editors';
+import { Modal } from '../components/Modal';
 import type { EditableStep } from '../../shared/types';
 
 type Idea = { id: number; title: string; why: string; steps: EditableStep[] };
@@ -60,42 +61,50 @@ function useEditorData() {
 function Dinners() {
   const [meals, setMeals] = useState<CoreMeal[] | null>(null);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [open, setOpen] = useState<number | 'new' | null>(null);    // which dinner's pop-up is open
+  const [editing, setEditing] = useState(false);                     // showing the form inside it
   const [removing, setRemoving] = useState<number | null>(null);
+  const close = () => { setOpen(null); setEditing(false); setRemoving(null); };
   const ed = useEditorData();
   const load = () => api.meals().then(setMeals).catch(() => setError('Could not load meals'));
   useEffect(() => { load(); }, []);
   const remove = async (id: number) => {
-    try { await api.removeDinner(id); setRemoving(null); load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not remove'); }
+    try { await api.removeDinner(id); close(); load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not remove'); }
   };
   const form = (meal?: CoreMeal) => (
     <DinnerForm meal={meal} bricks={ed.bricks} foods={ed.foods} onFoodAdded={ed.addFood} onBricksChanged={ed.loadBricks}
-      onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); ed.loadBricks(); }} />
+      onCancel={() => (meal ? setEditing(false) : close())} onSaved={() => { if (meal) setEditing(false); else close(); load(); ed.loadBricks(); }} />
   );
   if (error) return <p className="error">{error}</p>;
   if (!meals) return <p className="muted">Loading…</p>;
+  const current = typeof open === 'number' ? meals.find((m) => m.id === open) : undefined;
   return (
     <>
       <div className="row actions">
         <p className="small grow">Same meals, new remixes. Swap any brick to make it new.</p>
-        {editing !== 'new' && <button type="button" className="pill on" onClick={() => setEditing('new')}>+ New dinner</button>}
+        <button type="button" className="pill on" onClick={() => { setOpen('new'); setEditing(true); }}>+ New dinner</button>
       </div>
-      {editing === 'new' && form()}
       <div className="list cols">
-        {meals.map((m) => editing === m.id ? <div key={m.id}>{form(m)}</div> : (
-          <details key={m.id} className="card meal">
-            <summary>
-              <span className="num">{m.slot_no}</span>
-              <span className="grow">
-                <strong>{m.name}</strong>
-                <span className="small">{m.minutes ? `${m.minutes} min` : ''}{m.remixes.length ? ` · ${m.remixes.length} remix${m.remixes.length > 1 ? 'es' : ''}` : ''}</span>
-              </span>
-              {m.favorite && <span className="chip peach small">Favorite</span>}
-              {m.good_cook_twice && <span className="chip green small">Cook 2×</span>}
-            </summary>
+        {meals.map((m) => (
+          <button key={m.id} type="button" className="card meal mealbtn" onClick={() => setOpen(m.id)}>
+            <span className="num">{m.slot_no}</span>
+            <span className="grow">
+              <strong>{m.name}</strong>
+              <span className="small">{m.minutes ? `${m.minutes} min` : ''}{m.remixes.length ? ` · ${m.remixes.length} remix${m.remixes.length > 1 ? 'es' : ''}` : ''}</span>
+            </span>
+            {m.favorite && <span className="chip peach small">Favorite</span>}
+            {m.good_cook_twice && <span className="chip green small">Cook 2×</span>}
+          </button>
+        ))}
+      </div>
+      {open === 'new' && <Modal title="New dinner" onClose={close} wide>{form()}</Modal>}
+      {current && (
+        <Modal title={editing ? `Edit ${current.name}` : current.name} onClose={close} wide>
+          {editing ? form(current) : (
             <div className="bricks">
+              <p className="small">{[current.minutes && `${current.minutes} min`, current.favorite && 'Favorite', current.good_cook_twice && 'Good for cook-twice'].filter(Boolean).join(' · ')}</p>
               {KINDS.map(({ kind, label }) => {
-                const bs = m.bricks.filter((b) => b.kind === kind);
+                const bs = current.bricks.filter((b) => b.kind === kind);
                 return bs.length ? (
                   <div key={kind}>
                     <div className="label">{label}</div>
@@ -103,26 +112,26 @@ function Dinners() {
                   </div>
                 ) : null;
               })}
-              {m.remixes.length > 0 && (
+              {current.remixes.some((r) => r.status !== 'draft') && (
                 <>
                   <div className="label">Remixes you've made</div>
-                  <ul className="plain">{m.remixes.filter((r) => r.status !== 'draft').map((r) => <li key={r.id}>{r.title}{r.source === 'ai' ? ' ✨' : ''}{r.last_made ? ` · ${fmtDate(r.last_made, { month: 'short', day: 'numeric' })}` : r.source === 'ai' ? ' · up next' : ''}</li>)}</ul>
+                  <ul className="plain">{current.remixes.filter((r) => r.status !== 'draft').map((r) => <li key={r.id}>{r.title}{r.source === 'ai' ? ' ✨' : ''}{r.last_made ? ` · ${fmtDate(r.last_made, { month: 'short', day: 'numeric' })}` : r.source === 'ai' ? ' · up next' : ''}</li>)}</ul>
                 </>
               )}
-              <SuggestRemix meal={m} onChanged={load} />
+              <SuggestRemix meal={current} onChanged={load} />
               <div className="row actions">
-                <button type="button" className="pill" onClick={() => setEditing(m.id)}>Edit</button>
-                {removing === m.id ? (
+                <button type="button" className="pill on" onClick={() => setEditing(true)}>Edit</button>
+                {removing === current.id ? (
                   <span className="confirm">Take it out of the rotation?
-                    <button type="button" className="pill on" onClick={() => remove(m.id)}>Yes, remove</button>
+                    <button type="button" className="pill on" onClick={() => remove(current.id)}>Yes, remove</button>
                     <button type="button" className="pill" onClick={() => setRemoving(null)}>Keep it</button>
                   </span>
-                ) : <button type="button" className="pill" onClick={() => setRemoving(m.id)}>Remove</button>}
+                ) : <button type="button" className="pill" onClick={() => setRemoving(current.id)}>Remove</button>}
               </div>
             </div>
-          </details>
-        ))}
-      </div>
+          )}
+        </Modal>
+      )}
     </>
   );
 }
@@ -172,11 +181,10 @@ function MyMeals({ household }: { household: Household }) {
             const inSlot = mine.filter((m) => m.slot === slot);
             const usual = inSlot.find((m) => m.usual);
             const ideas = inSlot.filter((m) => !m.usual);
-            const editRow = (m: PersonalMeal) => editing?.id === m.id;
             return (
               <section key={slot} className="card slot">
                 <header><h2>{label}</h2>{usual && <span className="small">{DAYS[usual.days]}</span>}</header>
-                {usual && (editRow(usual) ? form(slot, usual) : (
+                {usual && ((
                   <div className="usual">
                     <div className="grow"><strong>{usual.name}</strong>{usual.note && <span className="small">{usual.note}</span>}</div>
                     <span className="chip green small">Usual</span>
@@ -184,7 +192,7 @@ function MyMeals({ household }: { household: Household }) {
                   </div>
                 ))}
                 {ideas.length > 0 && <div className="label">Try this week</div>}
-                {ideas.map((m) => editRow(m) ? <div key={m.id}>{form(slot, m)}<button type="button" className="pill danger" onClick={() => archive(m)}>Remove this meal</button></div> : (
+                {ideas.map((m) => (
                   <div key={m.id} className="idea">
                     <div className="grow">
                       <strong>{m.name}</strong>
@@ -196,9 +204,7 @@ function MyMeals({ household }: { household: Household }) {
                     </button>
                   </div>
                 ))}
-                {editing && !editing.id && editing.slot === slot ? form(slot) : (
-                  <button type="button" className="addextra" onClick={() => setEditing({ slot })}>+ New {label.toLowerCase()} for {member?.name}</button>
-                )}
+                <button type="button" className="addextra" onClick={() => setEditing({ slot })}>+ New {label.toLowerCase()} for {member?.name}</button>
                 {inSlot.length > 0 && !inSlot.some((m) => m.shop) && <p className="small">Ideas only: nothing goes on the shopping list.</p>}
               </section>
             );
@@ -206,6 +212,16 @@ function MyMeals({ household }: { household: Household }) {
           <p className="small">Each idea you add covers two days and goes on the shopping list for the week of {fmtDate(week, { month: 'short', day: 'numeric' })}.</p>
         </div>
       )}
+      {editing && member && (() => {
+        const meal = editing.id ? mine.find((m) => m.id === editing.id) : undefined;
+        const label = SLOTS.find((x) => x.slot === editing.slot)?.label.toLowerCase();
+        return (
+          <Modal title={meal ? `Edit ${meal.name}` : `New ${label} for ${member.name}`} onClose={() => setEditing(null)} wide>
+            {form(editing.slot, meal)}
+            {meal && !meal.usual && <button type="button" className="pill danger" onClick={() => archive(meal)}>Remove this meal</button>}
+          </Modal>
+        );
+      })()}
     </>
   );
 }

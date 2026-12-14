@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { GOALS, type Goal, type Household, type Member, type MemberPatch } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../icons';
@@ -79,15 +79,50 @@ function MemberCard({ m, onSaved }: { m: Member; onSaved: () => void }) {
       {m.avoids.length > 0 && (
         <p className="small">Avoids: {m.avoids.map((a) => (a.swap_note ? `${a.tag} (swap: ${a.swap_note})` : a.tag)).join(' · ')}</p>
       )}
-      {m.safe_foods.length > 0 && (
-        <>
-          <div className="label">Safe foods</div>
-          <div className="chips">{m.safe_foods.map((f) => <span key={f} className="chip peach">{f}</span>)}</div>
-        </>
+      {(m.kind === 'child' || m.safe_foods.length > 0) && (
+        <ChipList label="Safe foods" items={m.safe_foods} placeholder="e.g. grilled cheese" onSave={(safe_foods) => save({ safe_foods })} />
       )}
-      {m.fallbacks.length > 0 && <p className="small">Fallbacks: {m.fallbacks.join(' → ')}</p>}
+      {(m.kind === 'child' || m.fallbacks.length > 0) && (
+        <ChipList label="Fallbacks, in order" ordered items={m.fallbacks} placeholder="e.g. PB&J" onSave={(fallbacks) => save({ fallbacks })} />
+      )}
       {m.kind === 'child' && <a href="#school-lunch" className="pill linkpill">School lunch menu ›</a>}
     </article>
+  );
+}
+
+/** Chips you can remove with × and add to by typing. `ordered` shows them as a numbered "try this, then this" list. */
+function ChipList({ label, items, placeholder, ordered, onSave }: {
+  label: string; items: string[]; placeholder: string; ordered?: boolean; onSave: (next: string[]) => void;
+}) {
+  const [text, setText] = useState('');
+  const id = `add-${label.replace(/\W+/g, '-').toLowerCase()}`;
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || items.some((x) => x.toLowerCase() === t.toLowerCase())) { setText(''); return; }
+    onSave([...items, t]); setText('');
+  };
+  const move = (i: number, by: number) => { const n = [...items]; [n[i], n[i + by]] = [n[i + by], n[i]]; onSave(n); };
+  return (
+    <>
+      <div className="label">{label}</div>
+      <ul className={`chips editchips${ordered ? ' ordered' : ''}`}>
+        {items.map((f, i) => (
+          <li key={f} className="chip peach">
+            {ordered && <span className="rank">{i + 1}</span>}
+            {f}
+            {ordered && i > 0 && <button type="button" className="chipx" onClick={() => move(i, -1)} aria-label={`Move ${f} earlier`}>↑</button>}
+            <button type="button" className="chipx" onClick={() => onSave(items.filter((x) => x !== f))} aria-label={`Remove ${f}`}>×</button>
+          </li>
+        ))}
+        {items.length === 0 && <li className="small">None yet.</li>}
+      </ul>
+      <form className="addrow chipadd" onSubmit={add}>
+        <label className="sr" htmlFor={id}>Add to {label.toLowerCase()}</label>
+        <input id={id} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} maxLength={60} />
+        <button type="submit" className="pill" disabled={!text.trim()}>Add</button>
+      </form>
+    </>
   );
 }
 

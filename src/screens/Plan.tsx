@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { Household, PlanDay, PrepList, WeekPlan } from '../../shared/types';
+import type { CoreMeal, Household, PlanDay, PrepList, WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
+import { Modal } from '../components/Modal';
 import { fmtDate, openingWeek, shiftWeek, localToday } from '../week';
 
 const fmt = fmtDate;
@@ -13,6 +14,8 @@ export default function Plan({ household }: { household: Household }) {
   const [busy, setBusy] = useState<string | null>(null); // 'week' or a date being swapped
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState<PlanDay | null>(null); // day whose "Choose a dinner" is open
+  const [dinners, setDinners] = useState<CoreMeal[] | null>(null);
 
   const load = (w: string) =>
     Promise.all([api.plan(w), api.prep(w)])
@@ -28,6 +31,14 @@ export default function Plan({ household }: { household: Household }) {
   };
   const planWeek = () => run('week', () => api.generatePlan(plan?.week_of ?? week));
   const swap = (d: PlanDay) => run(d.date, () => api.swapDay(d.date));
+  const openChoose = (d: PlanDay) => {
+    setChoosing(d);
+    if (!dinners) api.meals().then(setDinners).catch(() => setError('Could not load your dinners'));
+  };
+  const choose = (d: PlanDay, c: { core_meal_id: number } | { free: true } | 'surprise') => {
+    setChoosing(null);
+    run(d.date, () => (c === 'surprise' ? api.swapDay(d.date) : api.setDay(d.date, c)));
+  };
   const tick = async (id: number, done: boolean) => {
     setPrep((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, done } : t)) });
     try { await api.checkPrep(id, done); } catch { setPrep((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, done: !done } : t)) }); }
@@ -98,15 +109,19 @@ export default function Plan({ household }: { household: Household }) {
                 <div className="dayside">
                   {d.cook_twice && <span className="chip green small">Cook 2×</span>}
                   {d.kind === 'leftover' && <span className="chip orange small">Leftovers</span>}
-                  {d.kind === 'cook' && (
-                    <div className="dayactions">
+                  <div className="dayactions">
+                    {d.kind === 'cook' && <>
                       <a href={`#recipe-${d.date}`} className="recipebtn" title="Recipe" aria-label={`Recipe: ${d.title}`}><Icon name="recipe" size={16} /><span className="lbl">Recipe</span></a>
                       <button type="button" className="swap" onClick={() => swap(d)} disabled={!!busy}
                         title="Swap for a different dinner" aria-label={`Swap ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
                         {busy === d.date ? '…' : <Icon name="swap" size={16} />}
                       </button>
-                    </div>
-                  )}
+                    </>}
+                    <button type="button" className="swap" onClick={() => openChoose(d)} disabled={!!busy}
+                      title="Choose the dinner" aria-label={`Choose ${fmt(d.date, { weekday: 'long' })}'s dinner`}>
+                      {busy === d.date && d.kind !== 'cook' ? '…' : <Icon name="edit" size={16} />}
+                    </button>
+                  </div>
                 </div>
               </li>
             ))}
@@ -125,6 +140,28 @@ export default function Plan({ household }: { household: Household }) {
             </section>
           )}
         </>
+      )}
+      {choosing && (
+        <Modal title={`${fmt(choosing.date, { weekday: 'long', month: 'short', day: 'numeric' })}: pick dinner`} onClose={() => setChoosing(null)} wide>
+          <div className="pickopts">
+            {choosing.kind === 'cook' && <button type="button" className="pill" onClick={() => choose(choosing, 'surprise')}><Icon name="swap" size={16} /> Surprise me</button>}
+            {choosing.kind !== 'free' && choosing.kind !== 'out' && <button type="button" className="pill" onClick={() => choose(choosing, { free: true })}>Free night (eating out)</button>}
+          </div>
+          {!dinners ? <p className="muted">Loading…</p> : (
+            <ul className="pickgrid">
+              {dinners.map((m) => (
+                <li key={m.id}>
+                  <button type="button" className={`pickbtn${choosing.kind === 'cook' && choosing.core_meal === m.name ? ' current' : ''}`}
+                    onClick={() => choose(choosing, { core_meal_id: m.id })}>
+                    <strong>{m.name}</strong>
+                    <span className="small">{[m.minutes != null && `${m.minutes} min`, m.favorite && 'Favorite', choosing.kind === 'cook' && choosing.core_meal === m.name && 'On the plan now'].filter(Boolean).join(' · ')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="small">The app picks the swaps (protein, veg, flavor) by your usual rules.</p>
+        </Modal>
       )}
     </section>
   );

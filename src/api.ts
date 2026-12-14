@@ -35,6 +35,8 @@ const httpApi = {
   editPersonal: (id: number, p: PersonalInput) => call<{ ok: true }>(`/personal/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
   removePersonal: (id: number) => call<{ ok: true }>(`/personal/${id}`, { method: 'DELETE' }),
   generatePlan: (week: string) => call<{ ok: true }>('/plan/generate', { method: 'POST', body: JSON.stringify({ week }) }),
+  setDay: (date: string, choice: { core_meal_id: number } | { free: true }) =>
+    call<{ ok: true }>('/plan/day', { method: 'POST', body: JSON.stringify({ date, ...choice }) }),
   swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),

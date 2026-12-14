@@ -95,10 +95,14 @@ async function remixId(env: Env, d: PickedDinner): Promise<number> {
 type Existing = { id: number; date: string; kind: string; cook_twice: number; core_meal_id: number | null;
   protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
 
+/** For one day: cook a dinner you picked (pick = core meal id), or make it a free night. */
+export interface DayChoice { pick?: number; free?: boolean }
+
 /**
- * Plan a whole week, or (with onlyDate) swap one cook night and keep the rest.
+ * Plan a whole week, or (with onlyDate) change one day and keep the rest:
+ * no choice = swap a cook night for something else; choice = your pick or a free night.
  */
-export async function planWeek(env: Env, hid: number, week: string | null, onlyDate?: string) {
+export async function planWeek(env: Env, hid: number, week: string | null, onlyDate?: string, choice?: DayChoice) {
   const dates = weekDates(week);
   const ctx = await load(env, hid, dates);
   const rand = Math.random;
@@ -123,11 +127,15 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
   let layout = layoutWeek(ctx.settings.cook_nights, ctx.settings.cook_twice);
   if (onlyDate) {
     const target = existing.find((e) => e.date === onlyDate);
-    if (!target || target.kind !== 'cook') throw new Error('Only a cook night can be swapped');
+    if (!choice && (!target || target.kind !== 'cook')) throw new Error('Only a cook night can be swapped');
     layout = dates.map((date) => {
       const e = existing.find((x) => x.date === date);
       return { kind: (e?.kind === 'cook' || e?.kind === 'leftover' ? e.kind : 'free') as 'cook' | 'leftover' | 'free', twice: !!e?.cook_twice, leftoverOf: null };
     });
+    const t = dates.indexOf(onlyDate);
+    if (t < 0) throw new Error('That day is not in this week');
+    if (choice?.free) layout[t] = { kind: 'free', twice: false, leftoverOf: null };
+    else if (choice?.pick != null) layout[t] = { kind: 'cook', twice: target?.kind === 'cook' && !!target.cook_twice, leftoverOf: null };
   }
 
   const usedMealIds = new Set<number>();
@@ -140,7 +148,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
       if (d && i >= 0) { chosen[i] = d; usedMealIds.add(d.meal.id); if (d.bricks.veg) usedVeg.add(d.bricks.veg.id); }
     });
     const old = existing.find((e) => e.date === onlyDate);
-    if (old?.core_meal_id) usedMealIds.add(old.core_meal_id); // swap means something different
+    if (!choice && old?.core_meal_id) usedMealIds.add(old.core_meal_id); // swap means something different
   }
 
   // Cook-twice nights first so they get the meals that reheat well
@@ -148,6 +156,20 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
     .sort((a, b) => Number(layout[b].twice) - Number(layout[a].twice));
   let longUsed = chosen.some((d, i) => d && i >= 1 && i <= 5 && (d.meal.minutes ?? 0) > ctx.settings.weeknight_max_min);
   for (const i of order) {
+    if (choice?.pick != null) {
+      // Your pick: that dinner, with swaps chosen by the usual rules (or its first swaps if nothing fits)
+      const meal = mealById.get(choice.pick);
+      if (!meal) throw new Error('Unknown dinner');
+      const d = pickDinner([meal], {
+        dayIndex: i, twice: layout[i].twice, usedMealIds: new Set(), usedVeg, recentCombos: ctx.recentCombos,
+        daysSince: () => 999, schoolLunch: null, settings: { ...ctx.settings, weeknight_max_min: 1e9 }, rand, longUsed: false,
+        useSoon: ctx.useSoon, preferred: ctx.preferred,
+      });
+      const bricks: PickedDinner['bricks'] = {};
+      if (!d) for (const k of KINDS) { const b = meal.bricks.find((x) => x.kind === k); if (b) bricks[k] = b; }
+      chosen[i] = d ?? { meal, bricks, title: titleFor(meal, bricks), combo: comboKey(meal.id, bricks) };
+      continue;
+    }
     const d = pickDinner(ctx.planMeals, {
       dayIndex: i, twice: layout[i].twice, usedMealIds, usedVeg, recentCombos: ctx.recentCombos,
       daysSince: (id) => (ctx.last.has(id) ? daysBetween(ctx.last.get(id)!, dates[i]) : 999),
@@ -169,13 +191,19 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
     if (old) writes.push(db.prepare('DELETE FROM plates WHERE plan_day_id = ?').bind(old.id));
   }
   if (!onlyDate) writes.push(db.prepare('DELETE FROM plan_days WHERE household_id = ? AND date BETWEEN ? AND ?').bind(hid, dates[0], dates[6]));
-  await db.batch(writes);
+  if (writes.length) await db.batch(writes);
 
   for (const i of touch) {
     const l = layout[i];
     const d = chosen[i];
     if (onlyDate) {
-      await db.prepare('UPDATE plan_days SET remix_id = ? WHERE household_id = ? AND date = ?').bind(remixFor.get(i) ?? null, hid, dates[i]).run();
+      // Update the day (or add it if the week was never planned); a picked day stops being leftovers
+      const kind = l.kind === 'cook' && d ? 'cook' : 'free';
+      await db.prepare(
+        `INSERT INTO plan_days (household_id, date, kind, remix_id, cook_twice) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (household_id, date) DO UPDATE SET kind = excluded.kind, remix_id = excluded.remix_id,
+           cook_twice = excluded.cook_twice, leftover_of = NULL`,
+      ).bind(hid, dates[i], kind, kind === 'cook' ? remixFor.get(i) ?? null : null, kind === 'cook' && l.twice ? 1 : 0).run();
     } else {
       const kind = l.kind === 'cook' && !d ? 'free' : l.kind;
       const leftoverDate = l.leftoverOf != null ? dates[l.leftoverOf] : null;
@@ -195,7 +223,13 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
     }
   }
   // A swapped cook-twice night: its leftover night follows the new meal
-  if (onlyDate) {
+  if (onlyDate && choice?.free) {
+    // A cook-twice night that's now free: its leftover nights become free too
+    await db.prepare(
+      `UPDATE plan_days SET kind = 'free', remix_id = NULL, leftover_of = NULL
+        WHERE household_id = ? AND leftover_of = (SELECT id FROM plan_days WHERE household_id = ? AND date = ?)`,
+    ).bind(hid, hid, onlyDate).run();
+  } else if (onlyDate) {
     await db.prepare(
       `UPDATE plan_days SET remix_id = (SELECT remix_id FROM plan_days WHERE household_id = ? AND date = ?)
         WHERE household_id = ? AND leftover_of = (SELECT id FROM plan_days WHERE household_id = ? AND date = ?)`,

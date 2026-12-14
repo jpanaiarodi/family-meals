@@ -16,6 +16,7 @@ import { onRequestPost as addPersonal } from './api/personal';
 import { onRequestPatch as patchPersonal, onRequestDelete as deletePersonal } from './api/personal/[id]';
 import { onRequestPost as generatePlan } from './api/plan/generate';
 import { onRequestPost as swapDay } from './api/plan/swap';
+import { onRequestPost as setDay } from './api/plan/day';
 import { onRequestGet as prep } from './api/prep';
 import { onRequestGet as recipe } from './api/recipe';
 import { onRequestPut as putRecipe } from './api/recipes/[id]';
@@ -58,6 +59,7 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['DELETE', /^\/api\/personal\/(\d+)$/, deletePersonal, ['id']],
   ['POST', /^\/api\/plan\/generate$/, generatePlan, []],
   ['POST', /^\/api\/plan\/swap$/, swapDay, []],
+  ['POST', /^\/api\/plan\/day$/, setDay, []],
   ['GET', /^\/api\/prep$/, prep, []],
   ['GET', /^\/api\/recipe$/, recipe, []],
   ['PUT', /^\/api\/recipes\/(\d+)$/, putRecipe, ['id']],
