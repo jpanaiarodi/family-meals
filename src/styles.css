@@ -242,8 +242,8 @@ input[type=search] { -webkit-appearance: none; appearance: none; }
 
 /* Logging on Today */
 .meal-today { align-items: flex-start; }
-.meal-today.skip strong { color: #8A918C; text-decoration: line-through; }
-.meal-today.swap, .meal-today.extra { border-color: #CBE2D3; }
+.meal-today.k-skip strong { color: #8A918C; text-decoration: line-through; }
+.meal-today.k-swap, .meal-today.k-extra { border-color: #CBE2D3; }
 .changepanel { margin-top: 10px; }
 .picker { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -435,3 +435,20 @@ h1 { letter-spacing: -.01em; }
 
 .editchips li.chip { max-width: 100%; white-space: normal; }
 .fallline { margin: 0; font-size: 13px; color: var(--body); line-height: 30px; }
+
+/* Off nights and week settings */
+.offname { color: var(--body); }
+.daycard.free .title, .daycard.out .title { font-weight: 600; }
+.offpick { display: grid; gap: 8px; margin-bottom: 14px; }
+@media (min-width: 700px) { .offpick { grid-template-columns: 1fr 1fr; } }
+.pickbtn:disabled { cursor: default; opacity: .55; }
+.pickbtn.current:disabled { opacity: 1; }
+.settings { display: flex; flex-direction: column; gap: 4px; }
+.stepper { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.stepper .grow { display: flex; flex-direction: column; gap: 2px; }
+.stepper output { min-width: 28px; text-align: center; font: 700 20px 'Bricolage Grotesque Variable', sans-serif; }
+.stepper .iconbtn { width: 40px; height: 40px; font-size: 20px; }
+.stepper .iconbtn:disabled { opacity: .35; }
+.stepper select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--card); font: inherit; }
+.settings .label { margin-top: 16px; }
+.weekline { margin: 0 0 8px; font-weight: 600; color: var(--green-ink); }

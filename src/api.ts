@@ -1,4 +1,4 @@
-import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan } from '../shared/types';
+import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -35,8 +35,9 @@ const httpApi = {
   editPersonal: (id: number, p: PersonalInput) => call<{ ok: true }>(`/personal/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
   removePersonal: (id: number) => call<{ ok: true }>(`/personal/${id}`, { method: 'DELETE' }),
   generatePlan: (week: string) => call<{ ok: true }>('/plan/generate', { method: 'POST', body: JSON.stringify({ week }) }),
-  setDay: (date: string, choice: { core_meal_id: number } | { free: true }) =>
+  setDay: (date: string, choice: { core_meal_id: number } | { off: OffKind } | { leftovers: true }) =>
     call<{ ok: true }>('/plan/day', { method: 'POST', body: JSON.stringify({ date, ...choice }) }),
+  saveSettings: (s: Partial<HouseholdSettings>) => call<{ ok: true }>('/household', { method: 'PATCH', body: JSON.stringify(s) }),
   swapDay: (date: string) => call<{ ok: true }>('/plan/swap', { method: 'POST', body: JSON.stringify({ date }) }),
   prep: (week: string) => call<PrepList>(`/prep?week=${week}`),
   recipe: (date: string) => call<Recipe>(`/recipe?date=${date}`),

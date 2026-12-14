@@ -1,15 +1,20 @@
 import { json, type Data, type Env } from '../../env';
-import { planWeek } from '../../plan-builder';
+import { planWeek, type DayChoice } from '../../plan-builder';
+import { isOffKind } from '../../../shared/types';
 
 // POST /api/plan/day { date, core_meal_id } → cook that dinner that day
-//                    { date, free: true }   → make it a free night (out / fend for yourselves)
+//                    { date, leftovers: true } → leftovers from the latest dinner earlier that week
+//                    { date, off: 'out' | 'order' | 'fridge' | 'fend' } → not cooking
 export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, data, request }) => {
-  const body = (await request.json().catch(() => ({}))) as { date?: unknown; core_meal_id?: unknown; free?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { date?: unknown; core_meal_id?: unknown; off?: unknown; leftovers?: unknown };
   if (typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: 'date required' }, 400);
   const hid = data.user.household_id;
-  let choice: { pick?: number; free?: boolean };
-  if (body.free === true) choice = { free: true };
-  else {
+  let choice: DayChoice;
+  if (body.leftovers === true) choice = { leftovers: true };
+  else if (body.off !== undefined) {
+    if (!isOffKind(body.off)) return json({ error: 'Unknown kind of night' }, 400);
+    choice = { off: body.off };
+  } else {
     const id = Number(body.core_meal_id);
     const ok = Number.isInteger(id) && await env.DB.prepare('SELECT 1 FROM core_meals WHERE id = ? AND household_id = ? AND active = 1').bind(id, hid).first();
     if (!ok) return json({ error: 'Pick one of your dinners' }, 400);

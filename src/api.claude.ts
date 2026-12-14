@@ -54,7 +54,7 @@ export const claudeApi = {
       week_of: dates[0],
       days: snaps.map((s, i): PlanDay => s.exists
         ? { ...(s.data() as PlanDay), date: dates[i] }
-        : { date: dates[i], kind: 'empty', title: null, core_meal: null, minutes: null, cook_twice: false, leftover_of_date: null, plates: [] }),
+        : { date: dates[i], kind: 'empty', title: null, core_meal: null, minutes: null, cook_twice: false, leftover_of_date: null, off: null, plates: [] }),
     };
   },
 

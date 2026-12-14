@@ -69,7 +69,7 @@ export default function App() {
         <div className="who">Signed in as {me.name}</div>
       </nav>
       <main className="content">
-        {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} />)}
+        {tab === 'plan' && (recipeDate ? <Recipe date={recipeDate} household={household} /> : <Plan household={household} onSettingsSaved={reloadHousehold} />)}
         {tab === 'family' && (hash.includes('nutrition') ? <Nutrition /> : hash.includes('school-lunch') ? <SchoolLunch household={household} /> : <Family household={household} onSaved={reloadHousehold} />)}
         {tab === 'today' && <Today household={household} meId={me.member_id} />}
         {tab === 'meals' && <Meals household={household} />}

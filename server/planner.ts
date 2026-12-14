@@ -7,7 +7,7 @@ export interface PlanMeal {
   id: number; name: string; minutes: number | null;
   favorite: boolean; good_cook_twice: boolean; bricks: PlanBrick[];
 }
-export interface PlannerSettings { cook_nights: number; cook_twice: number; weeknight_max_min: number }
+export interface PlannerSettings { weeknight_max_min: number }
 
 export type DayKind = 'cook' | 'leftover' | 'free';
 export interface LayoutDay { kind: DayKind; twice: boolean; leftoverOf: number | null }

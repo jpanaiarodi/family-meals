@@ -32,7 +32,9 @@ export interface Member {
 export interface Household {
   id: number;
   name: string;
-  cook_nights: number;
+  cook_nights: number;        // old 4–6 setting, unused
+  dinners_per_week: number;   // 1–7 nights you cook
+  off_night: OffKind;         // what the other nights default to
   cook_twice: number;
   prep_day: number;
   weeknight_max_min: number;
@@ -47,6 +49,17 @@ export interface PlanPlate {
   portion: number;
 }
 
+export const OFF_NIGHTS = {
+  out: { label: 'Eating out', emoji: '🍽️', note: 'Dinner out' },
+  order: { label: 'Ordering in', emoji: '🥡', note: 'Takeout or delivery' },
+  fridge: { label: 'Fridge clean-out', emoji: '🧊', note: "Use up what's open" },
+  fend: { label: 'Night off', emoji: '🛋️', note: 'Everyone fends for themselves' },
+} as const;
+export type OffKind = keyof typeof OFF_NIGHTS;
+export const isOffKind = (v: unknown): v is OffKind => typeof v === 'string' && v in OFF_NIGHTS;
+
+export interface HouseholdSettings { dinners_per_week: number; cook_twice: number; weeknight_max_min: number; off_night: OffKind }
+
 export interface PlanDay {
   date: string; // YYYY-MM-DD
   kind: 'cook' | 'leftover' | 'out' | 'free' | 'empty';
@@ -55,6 +68,7 @@ export interface PlanDay {
   minutes: number | null;
   cook_twice: boolean;
   leftover_of_date: string | null;
+  off: OffKind | null;        // what a non-cook night is
   plates: PlanPlate[];
 }
 

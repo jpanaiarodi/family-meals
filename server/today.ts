@@ -1,3 +1,4 @@
+import { OFF_NIGHTS, isOffKind } from '../shared/types';
 // One day, per person: breakfast, lunch and snack from their own meals, plus their
 // share of dinner (by plate portion), totalled against their targets.
 import type { Env } from './env';
@@ -51,7 +52,7 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
                 JOIN personal_meals pm ON pm.id = pmi.personal_meal_id JOIN members m ON m.id = pm.member_id WHERE m.household_id = ?`).bind(hid),
     db.prepare(`SELECT pp.personal_meal_id FROM personal_picks pp JOIN members m ON m.id = pp.member_id
                 WHERE m.household_id = ? AND pp.week_of = ? ORDER BY pp.personal_meal_id`).bind(hid, dates[0]),
-    db.prepare(`SELECT p.id, p.date, p.kind, p.cook_twice, p.remix_id, p.leftover_of, r.title FROM plan_days p
+    db.prepare(`SELECT p.id, p.date, p.kind, p.cook_twice, p.remix_id, p.leftover_of, p.off_kind, r.title FROM plan_days p
                 LEFT JOIN remixes r ON r.id = p.remix_id WHERE p.household_id = ? AND p.date BETWEEN ? AND ?`).bind(hid, dates[0], dates[6]),
     db.prepare(`SELECT pl.plan_day_id, pl.member_id, pl.portion, pl.note FROM plates pl JOIN plan_days p ON p.id = pl.plan_day_id
                 WHERE p.household_id = ? AND p.date BETWEEN ? AND ?`).bind(hid, dates[0], dates[6]),
@@ -70,7 +71,7 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
   const personal = pms.results as PM[];
   const linesOf = (id: number) => (pmi.results as (Line & { personal_meal_id: number })[]).filter((l) => l.personal_meal_id === id);
   const picked = new Set((picks.results as { personal_meal_id: number }[]).map((p) => p.personal_meal_id));
-  type Day = { id: number; date: string; kind: string; cook_twice: number; remix_id: number | null; leftover_of: number | null; title: string | null };
+  type Day = { id: number; date: string; kind: string; cook_twice: number; remix_id: number | null; leftover_of: number | null; off_kind: string | null; title: string | null };
   const days = plan.results as Day[];
   const plateRows = plates.results as { plan_day_id: number; member_id: number; portion: number; note: string | null }[];
   const remixOf = (id: number) => (remixLines.results as (Line & { remix_id: number })[]).filter((l) => l.remix_id === id);
@@ -138,6 +139,10 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
     if (tonight && tonight.remix_id && (tonight.kind === 'cook' || tonight.kind === 'leftover')) {
       const c = dinnerShare(tonight, m.id, m.kind);
       meals.push({ slot: 'dinner', name: tonight.kind === 'leftover' ? `Leftovers: ${tonight.title}` : tonight.title ?? 'Dinner', note: c.note, counted: true, macros: c.macros, missing: c.missing, kind: 'planned', log_id: null });
+    }
+    else if (tonight && (tonight.kind === 'free' || tonight.kind === 'out')) {
+      const off = OFF_NIGHTS[isOffKind(tonight.off_kind) ? tonight.off_kind : 'fend'];
+      meals.push({ slot: 'dinner', name: `${off.emoji} ${off.label}`, note: off.note, counted: false, macros: zero(), missing: [], kind: 'planned', log_id: null });
     }
     // What was logged: swaps and skips replace the planned meal, extras add to the day
     for (const l of (logs.results as Log[]).filter((x) => x.member_id === m.id)) {

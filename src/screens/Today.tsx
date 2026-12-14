@@ -62,7 +62,7 @@ function PersonDay({ person, name, color, date, heading, meals, foods, missing, 
       )}
       <div className="list">
         {person.meals.map((m, i) => (
-          <div key={i} className={`card meal-today ${m.kind}`}>
+          <div key={i} className={`card meal-today k-${m.kind}`}>
             <div className="slotname">{SLOT[m.slot]}</div>
             <div className="grow">
               <strong>{m.name}</strong>

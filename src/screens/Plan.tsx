@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CoreMeal, Household, PlanDay, PrepList, WeekPlan } from '../../shared/types';
+import { OFF_NIGHTS, type CoreMeal, type Household, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
 import { Modal } from '../components/Modal';
@@ -19,7 +19,58 @@ function weekName(weekOf?: string) {
   return `${fmtDate(weekOf, { month: 'short', day: 'numeric' })} – ${fmtDate(shiftWeek(weekOf, 6), { month: 'short', day: 'numeric' })}`;
 }
 
-export default function Plan({ household }: { household: Household }) {
+const OFF_KINDS = Object.keys(OFF_NIGHTS) as OffKind[];
+
+/** Week settings: how many dinners, big-batch nights, weeknight time limit, what other nights are. */
+function SettingsForm({ household, onSaved, onCancel }: { household: Household; onSaved: () => void; onCancel: () => void }) {
+  const [s, setS] = useState<HouseholdSettings>({
+    dinners_per_week: household.dinners_per_week, cook_twice: household.cook_twice,
+    weeknight_max_min: household.weeknight_max_min, off_night: household.off_night,
+  });
+  const [err, setErr] = useState('');
+  const set = <K extends keyof HouseholdSettings>(k: K, v: HouseholdSettings[K]) => setS((x) => ({ ...x, [k]: v }));
+  const bigMax = Math.min(2, 7 - s.dinners_per_week);
+  const leftovers = Math.min(s.cook_twice, bigMax);
+  const off = 7 - s.dinners_per_week - leftovers;
+  const save = async () => {
+    try { await api.saveSettings({ ...s, cook_twice: leftovers }); onSaved(); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save'); }
+  };
+  const Stepper = ({ label, value, min, max, onChange, hint }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; hint: string }) => (
+    <div className="stepper">
+      <div className="grow"><strong>{label}</strong><span className="small">{hint}</span></div>
+      <button type="button" className="iconbtn" aria-label={`Fewer: ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
+      <output aria-live="polite">{value}</output>
+      <button type="button" className="iconbtn" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+    </div>
+  );
+  return (
+    <div className="settings">
+      <Stepper label="Dinners I cook" value={s.dinners_per_week} min={1} max={7} onChange={(n) => set('dinners_per_week', n)} hint="Nights a week you actually cook" />
+      <Stepper label="Big-batch nights" value={leftovers} min={0} max={bigMax} onChange={(n) => set('cook_twice', n)}
+        hint={bigMax ? 'Cook double; it covers a leftover night (and lunches)' : 'No room for a leftover night when you cook every night'} />
+      <div className="stepper">
+        <div className="grow"><strong>Weeknight time limit</strong><span className="small">Favorites can still run long once a week</span></div>
+        <select aria-label="Weeknight time limit" value={s.weeknight_max_min} onChange={(e) => set('weeknight_max_min', Number(e.target.value))}>
+          {[20, 30, 40, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}
+        </select>
+      </div>
+      <div className="label">The other {off === 1 ? 'night is' : `${off} nights are`} usually</div>
+      <div className="offpick">
+        {OFF_KINDS.map((k) => (
+          <button key={k} type="button" className={`pickbtn${s.off_night === k ? ' current' : ''}`} aria-pressed={s.off_night === k} onClick={() => set('off_night', k)}>
+            <strong>{OFF_NIGHTS[k].emoji} {OFF_NIGHTS[k].label}</strong><span className="small">{OFF_NIGHTS[k].note}</span>
+          </button>
+        ))}
+      </div>
+      <p className="small weekline">Your week: {s.dinners_per_week} cooked · {leftovers} leftover · {off} {OFF_NIGHTS[s.off_night].label.toLowerCase()}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="row actions"><button type="button" className="pill on" onClick={save}>Save</button><button type="button" className="pill" onClick={onCancel}>Cancel</button></div>
+    </div>
+  );
+}
+
+export default function Plan({ household, onSettingsSaved }: { household: Household; onSettingsSaved: () => void }) {
   const [week, setWeek] = useState<string>(openingWeek);
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [prep, setPrep] = useState<PrepList | null>(null);
@@ -28,6 +79,7 @@ export default function Plan({ household }: { household: Household }) {
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<PlanDay | null>(null); // day whose "Choose a dinner" is open
   const [dinners, setDinners] = useState<CoreMeal[] | null>(null);
+  const [settings, setSettings] = useState<'edit' | 'saved' | null>(null);
 
   const load = (w: string) =>
     Promise.all([api.plan(w), api.prep(w)])
@@ -47,7 +99,7 @@ export default function Plan({ household }: { household: Household }) {
     setChoosing(d);
     if (!dinners) api.meals().then(setDinners).catch(() => setError('Could not load your dinners'));
   };
-  const choose = (d: PlanDay, c: { core_meal_id: number } | { free: true } | 'surprise') => {
+  const choose = (d: PlanDay, c: { core_meal_id: number } | { off: OffKind } | { leftovers: true } | 'surprise') => {
     setChoosing(null);
     run(d.date, () => (c === 'surprise' ? api.swapDay(d.date) : api.setDay(d.date, c)));
   };
@@ -78,7 +130,9 @@ export default function Plan({ household }: { household: Household }) {
           <div className="chips planbar">
             {planned && <span className="chip green">{cooks} cook nights</span>}
             {planned && lefts > 0 && <span className="chip orange">{lefts} leftover nights</span>}
+            {planned && 7 - cooks - lefts > 0 && <span className="chip">{7 - cooks - lefts} night{7 - cooks - lefts > 1 ? 's' : ''} off</span>}
             <span className="spacer" />
+            <button type="button" className="pill" onClick={() => setSettings('edit')}><Icon name="settings" size={16} /> Week settings</button>
             {!planned ? (
               <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Plan my week'}</button>
             ) : confirming ? (
@@ -103,12 +157,13 @@ export default function Plan({ household }: { household: Household }) {
                 <div className="body">
                   <div className="title">
                     {d.kind === 'empty' ? <span className="muted">Nothing planned</span>
-                      : d.kind === 'free' || d.kind === 'out' ? <span className="muted">Free night</span>
+                      : d.kind === 'free' || d.kind === 'out' ? <span className="offname">{OFF_NIGHTS[d.off ?? 'fend'].emoji} {OFF_NIGHTS[d.off ?? 'fend'].label}</span>
                       : d.kind === 'leftover' ? `Leftovers: ${d.title}`
                       : <a href={`#recipe-${d.date}`} className="dishlink">{d.title}</a>}
                   </div>
                   {d.kind === 'cook' && d.minutes != null && <div className="sub">{d.minutes} min · {d.core_meal}</div>}
                   {d.kind === 'leftover' && d.leftover_of_date && <div className="sub">From {fmt(d.leftover_of_date, { weekday: 'long' })}</div>}
+                  {(d.kind === 'free' || d.kind === 'out') && <div className="sub">{OFF_NIGHTS[d.off ?? 'fend'].note}</div>}
                   {d.plates.length > 0 && (
                     <ul className="plates">
                       {d.plates.map((p) => {
@@ -154,11 +209,32 @@ export default function Plan({ household }: { household: Household }) {
         </>
       )}
       {choosing && (
-        <Modal title={`${fmt(choosing.date, { weekday: 'long', month: 'short', day: 'numeric' })}: pick dinner`} onClose={() => setChoosing(null)} wide>
+        <Modal title={`${fmt(choosing.date, { weekday: 'long', month: 'short', day: 'numeric' })}: what's for dinner?`} onClose={() => setChoosing(null)} wide>
           <div className="pickopts">
             {choosing.kind === 'cook' && <button type="button" className="pill" onClick={() => choose(choosing, 'surprise')}><Icon name="swap" size={16} /> Surprise me</button>}
-            {choosing.kind !== 'free' && choosing.kind !== 'out' && <button type="button" className="pill" onClick={() => choose(choosing, { free: true })}>Free night (eating out)</button>}
           </div>
+          <div className="label">Not cooking</div>
+          <div className="offpick">
+            {(() => {
+              const src = plan?.days.filter((x) => x.kind === 'cook' && x.date < choosing.date).at(-1);
+              return (
+                <button type="button" className={`pickbtn${choosing.kind === 'leftover' ? ' current' : ''}`} disabled={!src || choosing.kind === 'leftover'}
+                  onClick={() => choose(choosing, { leftovers: true })}>
+                  <strong>♻️ Leftovers</strong>
+                  <span className="small">{choosing.kind === 'leftover' ? 'On the plan now' : src ? `From ${fmt(src.date, { weekday: 'long' })}: ${src.title} (cooks double)` : 'Nothing cooked earlier this week'}</span>
+                </button>
+              );
+            })()}
+            {OFF_KINDS.map((k) => {
+              const now = (choosing.kind === 'free' || choosing.kind === 'out') && (choosing.off ?? 'fend') === k;
+              return (
+                <button key={k} type="button" className={`pickbtn${now ? ' current' : ''}`} disabled={now} onClick={() => choose(choosing, { off: k })}>
+                  <strong>{OFF_NIGHTS[k].emoji} {OFF_NIGHTS[k].label}</strong><span className="small">{now ? 'On the plan now' : OFF_NIGHTS[k].note}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="label">Cook</div>
           {!dinners ? <p className="muted">Loading…</p> : (
             <ul className="pickgrid">
               {dinners.map((m) => (
@@ -173,6 +249,22 @@ export default function Plan({ household }: { household: Household }) {
             </ul>
           )}
           <p className="small">The app picks the swaps (protein, veg, flavor) by your usual rules.</p>
+        </Modal>
+      )}
+      {settings && (
+        <Modal title="Week settings" onClose={() => setSettings(null)}>
+          {settings === 'edit' ? (
+            <SettingsForm household={household} onCancel={() => setSettings(null)} onSaved={() => { onSettingsSaved(); setSettings('saved'); }} />
+          ) : (
+            <div>
+              <p>Saved. New weeks plan this way from now on.</p>
+              <p className="small">This week's plan hasn't changed. Re-plan it to use the new settings? Anything you picked by hand gets replaced.</p>
+              <div className="row actions">
+                <button type="button" className="pill on" onClick={() => { setSettings(null); planWeek(); }}>Re-plan this week</button>
+                <button type="button" className="pill" onClick={() => setSettings(null)}>Keep this week</button>
+              </div>
+            </div>
+          )}
         </Modal>
       )}
     </section>
