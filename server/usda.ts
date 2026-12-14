@@ -75,7 +75,7 @@ export function readPortions(food: FoodDetail): Record<string, number> {
     if (/\bcups?\b/.test(label)) out.cup ??= per;
     else if (/\b(tbsp|tablespoons?)\b/.test(label)) out.tbsp ??= per;
     else if (/\b(tsp|teaspoons?)\b/.test(label)) out.tsp ??= per;
-    else if (!/\b(oz|lb|pound|ounce|g)\b/.test(label) && EACH.test(label)) out.each ??= per;
+    else if (!/\b(oz|lb|pound|ounce|g|package|pkg|container|dozen|bag|box|jar|can|bottle|loaf|bunch)\b/.test(label) && EACH.test(label)) out.each ??= per;
   }
   if (out.cup && !out.tbsp) out.tbsp = Math.round((out.cup / 16) * 10) / 10;
   if (out.tsp && !out.tbsp) out.tbsp = Math.round(out.tsp * 3 * 10) / 10;

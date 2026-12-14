@@ -545,3 +545,16 @@ h1 { letter-spacing: -.01em; }
   .personday { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 0; }
   .personday > .card.muted { display: flex; align-items: center; }
 }
+
+/* Recipe: show the math */
+.math { padding: 8px 12px; margin-top: 8px; overflow-x: auto; }
+.math table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.math th { text-align: left; font: 700 11px 'Inter Variable', Inter, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 4px; }
+.math td { padding: 6px 4px; border-top: 1px solid #EFECE4; vertical-align: top; }
+.math td .small { display: block; }
+.math th:nth-child(n+3), .math td:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.math tr.off td:first-child { color: #A3261B; }
+.math tfoot td { font-weight: 700; border-top: 2px solid var(--line-2); }
+
+.warn { color: #A3261B; font-size: 12px; font-weight: 600; }
+.nrow:has(.warn) { border-color: #E8B4AE; }

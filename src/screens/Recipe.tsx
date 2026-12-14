@@ -139,9 +139,36 @@ function RecipeLink({ recipe, onChanged }: { recipe: RecipeT; onChanged: () => v
   );
 }
 
+/** Every ingredient of one night's dinner (all plates together), so a wild number can be traced to its food. */
+function NutritionMath({ recipe }: { recipe: RecipeT }) {
+  const lines = recipe.nutrition_lines;
+  const total = lines.reduce((t, l) => ({ kcal: t.kcal + (l.kcal ?? 0), protein: t.protein + (l.protein ?? 0) }), { kcal: 0, protein: 0 });
+  const WHY: Record<string, string> = { 'no data': 'No USDA data yet', 'no weight': 'No weight for this unit', 'check this food': 'Numbers look wrong, not counted' };
+  return (
+    <div className="card math">
+      <table>
+        <thead><tr><th>Food (whole dinner)</th><th>Amount</th><th>kcal</th><th>Protein</th></tr></thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.ingredient_id + l.unit} className={l.problem ? 'off' : ''}>
+              <td>{l.name}{l.problem && <span className="small">{WHY[l.problem]}</span>}</td>
+              <td>{amount(l.qty, l.unit)}{l.grams != null && <span className="small">{l.grams} g</span>}</td>
+              <td>{l.kcal ?? '–'}</td>
+              <td>{l.protein != null ? `${l.protein} g` : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td>Whole dinner (before big-batch extra)</td><td /><td>{total.kcal}</td><td>{total.protein} g</td></tr></tfoot>
+      </table>
+      <p className="small">Each plate gets a share by portion size. Fix a food's match or weights in <a href="#nutrition">Family → Nutrition data</a>.</p>
+    </div>
+  );
+}
+
 /** Everyone's plate tonight: their note (editable) and their share of the numbers. */
 function Plates({ recipe, household, onChanged }: { recipe: RecipeT; household: Household; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [math, setMath] = useState(false);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [err, setErr] = useState('');
   if (!recipe.plates.length) return null;
@@ -189,7 +216,9 @@ function Plates({ recipe, household, onChanged }: { recipe: RecipeT; household: 
           <div className="row actions"><button type="button" className="pill on" onClick={save}>Save</button><button type="button" className="pill" onClick={() => setEditing(false)}>Cancel</button></div>
         </>
       )}
-      {!editing && <p className="small">One dinner, not a whole day. Amounts are each person's share of a single night.</p>}
+      {!editing && <p className="small">One dinner, not a whole day: each person's share of a single night.{' '}
+        <button type="button" className="linkbtn" aria-expanded={math} onClick={() => setMath(!math)}>{math ? 'Hide the math' : 'Show the math'}</button></p>}
+      {math && <NutritionMath recipe={recipe} />}
     </section>
   );
 }

@@ -20,7 +20,9 @@ function Row({ r, onChange }: { r: NutritionRow; onChange: () => void }) {
       {r.fdc_desc && <span className="small">USDA: {r.fdc_desc}{r.fdc_id ? ` (#${r.fdc_id})` : ''}</span>}
       {n && <span className="small">Per 100 g: {n.kcal} kcal · {n.protein} g protein · {n.fiber} g fiber</span>}
       {Object.keys(r.unit_grams).length > 0 && <span className="small">Weights: {Object.entries(r.unit_grams).map(([u, g]) => `1 ${u} = ${g} g`).join(' · ')}</span>}
-      {r.status !== 'missing' && r.units_missing.map((u) => (
+      {r.nutrients_suspect && <span className="warn">These numbers can't be right for {r.name.toLowerCase()}: probably the wrong USDA food. Paste a better match's number below. Not counted until fixed.</span>}
+      {r.units_suspect.map((u) => <span key={u} className="warn">1 {u} = {r.unit_grams[u]} g looks wrong (probably a whole package). Fix it below. Not counted until fixed.</span>)}
+      {r.status !== 'missing' && [...r.units_missing, ...r.units_suspect].map((u) => (
         <form key={u} className="row" onSubmit={(e) => { e.preventDefault(); const g = Number(grams[u]); if (g > 0) run({ unit_grams: { [u]: g } }); }}>
           <label className="small">How many grams is 1 {u} of {r.name.toLowerCase()}?
             <input type="number" inputMode="decimal" min={1} value={grams[u] ?? ''} onChange={(e) => setGrams({ ...grams, [u]: e.target.value })} />
@@ -68,6 +70,7 @@ export default function Nutrition() {
 
   const missing = rows?.filter((r) => r.status === 'missing').length ?? 0;
   const needsGrams = rows?.filter((r) => r.status !== 'missing' && r.units_missing.length > 0).length ?? 0;
+  const suspect = rows?.filter((r) => r.nutrients_suspect || r.units_suspect.length > 0).length ?? 0;
   return (
     <section className="narrow">
       <a href="#family" className="back">‹ Family</a>
@@ -76,6 +79,7 @@ export default function Nutrition() {
       <div className="row actions">
         <button type="button" className="pill on" onClick={lookupAll} disabled={busy || missing === 0}>{busy ? 'Looking up…' : `Look up missing (${missing})`}</button>
         {needsGrams > 0 && <span className="small">{needsGrams} need a weight</span>}
+        {suspect > 0 && <span className="small warn">{suspect} look wrong (at the top)</span>}
       </div>
       {progress && <p className="small" role="status">{progress}</p>}
       {error && <p className="error" role="alert">{error}</p>}

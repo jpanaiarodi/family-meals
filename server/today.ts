@@ -6,11 +6,25 @@ import type { Macros, MealSlot, TodayData, TodayMeal, TodayPerson } from '../sha
 import { weekDates } from './week';
 
 const FIXED: Record<string, number> = { lb: 453.6, oz: 28.35, g: 1 };
-type Ing = { name: string; nutrients: { kcal: number; protein: number; fiber: number } | null; unit_grams: Record<string, number> };
+export type Ing = { name: string; nutrients: { kcal: number; protein: number; fiber: number } | null; unit_grams: Record<string, number> };
 type Line = { ingredient_id: number; qty: number; unit: string };
 
 const zero = (): Macros => ({ kcal: 0, protein: 0, fiber: 0 });
 const round = (m: Macros): Macros => ({ kcal: Math.round(m.kcal), protein: Math.round(m.protein), fiber: Math.round(m.fiber) });
+
+// Anything past these is a bad USDA match or a mistyped weight: don't count it, flag it
+const MAX_PER_UNIT: Record<string, number> = { cup: 500, tbsp: 40, tsp: 15 };
+/** Why a line can't be counted, or null if it's fine. */
+export function problem(unit: string, ing: Ing | undefined, qty = 1): 'no data' | 'no weight' | 'check this food' | null {
+  if (!ing?.nutrients) return 'no data';
+  const grams = FIXED[unit] ?? ing.unit_grams[unit];
+  if (!grams) return 'no weight';
+  const n = ing.nutrients;
+  if (n.kcal > 902 || n.protein > 100 || n.fiber > 100 || n.kcal < 0) return 'check this food';
+  if (grams > (MAX_PER_UNIT[unit] ?? 5000) || qty * grams > 3000) return 'check this food'; // >3 kg of one food in one dinner
+  return null;
+}
+export const gramsOf = (unit: string, ing: Ing) => FIXED[unit] ?? ing.unit_grams[unit];
 
 /** Macros for some ingredient lines times a factor; names of anything we can't count yet. */
 export function count(lines: Line[], factor: number, ings: Map<number, Ing>): { macros: Macros; missing: string[] } {
@@ -19,7 +33,7 @@ export function count(lines: Line[], factor: number, ings: Map<number, Ing>): { 
     const ing = ings.get(l.ingredient_id);
     if (!ing) continue;
     const grams = FIXED[l.unit] ?? ing.unit_grams[l.unit];
-    if (!ing.nutrients || !grams) { if (!missing.includes(ing.name)) missing.push(ing.name); continue; }
+    if (!ing.nutrients || !grams || problem(l.unit, ing, l.qty)) { if (!missing.includes(ing.name)) missing.push(ing.name); continue; }
     const g = l.qty * grams * factor;
     macros.kcal += (g / 100) * ing.nutrients.kcal;
     macros.protein += (g / 100) * ing.nutrients.protein;

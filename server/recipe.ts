@@ -4,7 +4,7 @@
 import type { Env } from './env';
 import type { BrickKind, Callout, EditableStep, Rating, Recipe, RecipeStep } from '../shared/types';
 import { lunchFactors } from './leftovers';
-import { count } from './today';
+import { count, gramsOf, problem } from './today';
 
 const KINDS: BrickKind[] = ['protein', 'veg', 'flavor', 'carb'];
 // Words in a step that mean an avoided food is involved, beyond ingredient tags
@@ -31,6 +31,22 @@ function plateMacros(
       member_id: p.id, note: plates.find((x) => x.member_id === p.id)?.note ?? '',
       macros: p.track_numbers ? { kcal: Math.round(c.macros.kcal), protein: Math.round(c.macros.protein), fiber: Math.round(c.macros.fiber) } : null,
       missing: c.missing.length,
+    };
+  });
+}
+
+/** Each ingredient's share of one night's dinner, so odd numbers can be traced to a food. */
+function nutritionLines(rows: { ingredient_id: number; name: string; nutrients: string | null; unit_grams: string; qty: number; unit: string }[]) {
+  return rows.map((r) => {
+    const ing = { name: r.name, nutrients: r.nutrients ? JSON.parse(r.nutrients) : null, unit_grams: JSON.parse(r.unit_grams || '{}') };
+    const why = problem(r.unit, ing, r.qty);
+    const g = gramsOf(r.unit, ing);
+    const grams = g ? Math.round(r.qty * g) : null;
+    return {
+      ingredient_id: r.ingredient_id, name: r.name, qty: r.qty, unit: r.unit, grams,
+      kcal: !why && grams ? Math.round((grams / 100) * ing.nutrients.kcal) : null,
+      protein: !why && grams ? Math.round((grams / 100) * ing.nutrients.protein) : null,
+      problem: why,
     };
   });
 }
@@ -150,6 +166,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
     date, remix_id: day.remix_id, title: day.title ?? day.core_meal, core_meal: day.core_meal, minutes: day.minutes,
     cook_twice: !!day.cook_twice, custom, ingredients, steps, source_url: day.source_url, meal_source_url: day.meal_source_url,
     plates: plateMacros(people, plates.results as { member_id: number; note: string | null; portion: number }[], ingRows),
+    nutrition_lines: nutritionLines(ingRows),
     batch_note: batchNote(day.leftovers, day.cook_twice ? lunch : undefined),
     ratings: (ratings.results as { member_id: number; thumbs: number | null; ate_it: number | null }[])
       .map((r) => ({ member_id: r.member_id, thumbs: (r.thumbs as Rating['thumbs']) ?? null, ate_it: !!r.ate_it })),

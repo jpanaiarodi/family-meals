@@ -154,7 +154,9 @@ export interface Recipe {
   source_url: string | null;      // this version's link
   meal_source_url: string | null; // the dinner's link (used when the version has none)
   batch_note: string | null; // what a cook-twice batch covers
-  plates: { member_id: number; note: string; macros: Macros | null; missing: number }[]; // each person's plate tonight (macros null = no numbers for them)
+  plates: { member_id: number; note: string; macros: Macros | null; missing: number }[];
+  /** How tonight's numbers add up: each ingredient for one night (everyone), before any big-batch scaling. */
+  nutrition_lines: { ingredient_id: number; name: string; qty: number; unit: string; grams: number | null; kcal: number | null; protein: number | null; problem: string | null }[]; // each person's plate tonight (macros null = no numbers for them)
   ingredients: { name: string; qty: number; unit: string; note: string | null }[];
   steps: RecipeStep[];
   ratings: Rating[];
@@ -182,6 +184,8 @@ export interface NutritionRow {
   unit_grams: Record<string, number>;
   units_used: string[];        // units recipes and meals use, e.g. ["cup","each"]
   units_missing: string[];     // used units with no gram weight yet
+  units_suspect: string[];     // used units whose weight looks wrong (not counted until fixed)
+  nutrients_suspect: boolean;  // per-100 g numbers that can't be right (wrong USDA match)
 }
 export interface Macros { kcal: number; protein: number; fiber: number }
 export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
