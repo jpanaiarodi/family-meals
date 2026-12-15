@@ -230,21 +230,18 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
             {planned && 7 - cooks - lefts > 0 && <span className="chip">{7 - cooks - lefts} night{7 - cooks - lefts > 1 ? 's' : ''} off</span>}
             <span className="spacer" />
             {prep && prep.tasks.length > 0 && (
-              <button type="button" className={`pill${prep.tasks.every((t) => t.done) ? '' : ' preppill'}`} onClick={() => setPrepOpen(true)}>
-                <Icon name="prep" size={16} /> Sunday prep <span className="count">{prep.tasks.filter((t) => t.done).length}/{prep.tasks.length}</span>
+              <button type="button" className={`iconbtn headbtn${prep.tasks.every((t) => t.done) ? '' : ' prepdue'}`} onClick={() => setPrepOpen(true)}
+                title={`Sunday prep (${prep.tasks.filter((t) => t.done).length}/${prep.tasks.length} done)`} aria-label="Sunday prep">
+                <Icon name="prep" size={18} />
+                {!prep.tasks.every((t) => t.done) && <span className="badge">{prep.tasks.length - prep.tasks.filter((t) => t.done).length}</span>}
               </button>
             )}
-            <button type="button" className="pill" onClick={() => setSettings('edit')}><Icon name="settings" size={16} /> Week settings</button>
+            <button type="button" className="iconbtn headbtn" onClick={() => setSettings('edit')} title="Week settings" aria-label="Week settings"><Icon name="settings" size={18} /></button>
             {!planned ? (
               <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Plan dinners'}</button>
-            ) : confirming ? (
-              <span className="confirm">
-                Replace this week's dinners?
-                <button type="button" className="pill on" onClick={planWeek} disabled={!!busy}>Yes, re-plan</button>
-                <button type="button" className="pill" onClick={() => setConfirming(false)}>Keep it</button>
-              </span>
             ) : (
-              <button type="button" className="pill" onClick={() => setConfirming(true)} disabled={!!busy}>{busy === 'week' ? 'Planning…' : 'Re-plan dinners'}</button>
+              <button type="button" className="iconbtn headbtn" onClick={() => setConfirming(true)} disabled={!!busy}
+                title="Re-plan dinners" aria-label="Re-plan dinners"><Icon name="reset" size={18} /></button>
             )}
           </div>
           {!planned && <div className="card dashed muted">No dinners planned yet. <strong>Plan dinners</strong> picks them from your rotation using your house rules, writes the Sunday prep list and updates the shopping list.</div>}
@@ -467,6 +464,15 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
           <SlotEditor household={household} member={member} date={editing.date} slot={editing.slot}
             current={itemsFor(plan!.days.findIndex((d) => d.date === editing.date), editing.slot)}
             onChanged={reloadMeals} onClose={() => setEditing(null)} />
+        </Modal>
+      )}
+      {confirming && (
+        <Modal title="Re-plan dinners?" onClose={() => setConfirming(false)}>
+          <p className="small">This replaces this week's dinners, including ones you picked by hand, and updates the prep list and shopping list.</p>
+          <div className="row">
+            <button type="button" className="pill on" onClick={() => { setConfirming(false); planWeek(); }} disabled={!!busy}>Yes, re-plan</button>
+            <button type="button" className="pill" onClick={() => setConfirming(false)}>Keep them</button>
+          </div>
         </Modal>
       )}
       {prepOpen && prep && (
