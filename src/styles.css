@@ -777,3 +777,5 @@ a.pill { text-decoration: none; }
 .versions > .pill { justify-self: start; }
 .versionform textarea { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; resize: vertical; }
 .mixhead { margin: 14px 0 2px; }
+
+.brickform > .linkbtn { justify-self: start; align-self: start; width: auto; text-align: left; margin: 4px 0; }

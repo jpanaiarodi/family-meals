@@ -28,17 +28,26 @@ export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, req
     const name = text(b.name, 40, 'Name');
     const lines = await ingredientLines(env, b.ingredients, true);
     const st = (b.step ?? {}) as Record<string, unknown>;
-    const title = text(st.title || `Cook the ${name.toLowerCase()}`, 80, 'Step title');
-    const how = typeof st.text === 'string' ? st.text.trim().slice(0, 1000) : '';
+    // Only the food is needed: the recipe step writes itself unless you add a tip
+    const n = name.toLowerCase();
+    const DEFAULT: Record<BrickKind, [string, string]> = {
+      protein: [`Cook the ${n}`, `Cook the ${n} your usual way.`],
+      veg: [`Make the ${n}`, `Prep and cook the ${n}.`],
+      flavor: ['Season it', `Add the ${n}.`],
+      carb: [`Cook the ${n}`, `Cook the ${n}.`],
+    };
+    const [autoTitle, autoText] = DEFAULT[b.kind as BrickKind];
+    const title = typeof st.title === 'string' && st.title.trim() ? st.title.trim().slice(0, 80) : autoTitle;
+    const how = typeof st.text === 'string' && st.text.trim() ? st.text.trim().slice(0, 1000) : autoText;
     const timer = Number(st.timer_min);
     const dupe = await env.DB.prepare('SELECT id FROM bricks WHERE kind = ? AND lower(name) = lower(?)').bind(b.kind, name).first();
-    if (dupe) throw new Invalid(`There's already a ${b.kind} called ${name}`);
+    if (dupe) return json({ id: (dupe as { id: number }).id, existing: true }); // already a swap: just use it
     const row = await env.DB.prepare('INSERT INTO bricks (kind, name) VALUES (?, ?) RETURNING id').bind(b.kind, name).first<{ id: number }>();
     const id = row!.id;
     await env.DB.batch([
       ...lines.map((l) => env.DB.prepare('INSERT INTO brick_ingredients (brick_id, ingredient_id, qty, unit) VALUES (?, ?, ?, ?)').bind(id, l.ingredient_id, l.qty, l.unit)),
       env.DB.prepare('INSERT INTO brick_steps (brick_id, core_meal_id, title, text, timer_min) VALUES (?, 0, ?, ?, ?)')
-        .bind(id, title, how || title, Number.isInteger(timer) && timer > 0 && timer <= 600 ? timer : null),
+        .bind(id, title, how, Number.isInteger(timer) && timer > 0 && timer <= 600 ? timer : null),
     ]);
     return json({ id }, 201);
   } catch (e) { if (e instanceof Invalid) return json({ error: e.message }, 400); throw e; }

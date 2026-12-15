@@ -95,32 +95,34 @@ export function IngredientRows({ value, onChange, foods, onFoodAdded, note }: {
 export function BrickForm({ kind, foods, onFoodAdded, onSaved, onCancel }: {
   kind: BrickKind; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void; onSaved: (id: number) => void; onCancel: () => void;
 }) {
-  const [k, setK] = useState<BrickKind>(kind);
-  const [name, setName] = useState('');
+  const label = KINDS.find((x) => x.kind === kind)?.label ?? kind;
   const [lines, setLines] = useState<IngredientLine[]>([]);
-  const [title, setTitle] = useState('');
-  const [how, setHow] = useState('');
-  const [mins, setMins] = useState('');
+  const [name, setName] = useState('');
+  const [tip, setTip] = useState('');
+  const [showTip, setShowTip] = useState(false);
   const [err, setErr] = useState('');
+  const first = lines[0] ? lines[0].name ?? foods.find((f) => f.ingredient_id === lines[0].ingredient_id)?.name ?? '' : '';
   const save = async () => {
     try {
-      const r = await api.addBrick({ kind: k, name, ingredients: lines, step: { title: title || `Cook the ${name.toLowerCase()}`, text: how, timer_min: mins ? Number(mins) : null } });
+      const r = await api.addBrick({ kind, name: name.trim() || first, ingredients: lines, step: { title: '', text: tip, timer_min: null } });
       onSaved(r.id);
     } catch (e) { setErr(errText(e)); }
   };
   return (
-    <fieldset className="card subform">
-      <legend>New swap</legend>
-      <div className="row">
-        <label className="field">Kind<select value={k} onChange={(e) => setK(e.target.value as BrickKind)}>{KINDS.map((x) => <option key={x.kind} value={x.kind}>{x.label}</option>)}</select></label>
-        <label className="field grow">Name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="e.g. Honey garlic" /></label>
-      </div>
-      <IngredientRows value={lines} onChange={setLines} foods={foods} onFoodAdded={onFoodAdded} note="enough for 3 plates" />
-      <label className="field">Step title<input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={name ? `Cook the ${name.toLowerCase()}` : 'Cook it'} /></label>
-      <label className="field">How to cook it<textarea rows={2} value={how} maxLength={1000} onChange={(e) => setHow(e.target.value)} /></label>
-      <label className="field mins">Timer (min)<input type="number" inputMode="numeric" min={0} value={mins} onChange={(e) => setMins(e.target.value)} /></label>
+    <fieldset className="card subform brickform">
+      <legend>New {label.toLowerCase()}</legend>
+      <IngredientRows value={lines} onChange={setLines} foods={foods} onFoodAdded={onFoodAdded} note="how much for one family dinner" />
+      {lines.length > 1 || kind === 'flavor' ? (
+        <label className="field">Call it<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={kind === 'flavor' ? 'e.g. Honey garlic' : first || 'Name'} /></label>
+      ) : null}
+      {showTip ? (
+        <label className="field">Cooking tip (optional)<textarea rows={2} value={tip} maxLength={1000} onChange={(e) => setTip(e.target.value)} placeholder="e.g. Air fry 18 min at 400°F" /></label>
+      ) : <button type="button" className="linkbtn small" onClick={() => setShowTip(true)}>+ Add a cooking tip</button>}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row actions"><button type="button" className="pill on" onClick={save}>Save swap</button><button type="button" className="pill" onClick={onCancel}>Cancel</button></div>
+      <div className="row actions">
+        <button type="button" className="pill on" onClick={save} disabled={!lines.length}>Add {first ? first.toLowerCase() : label.toLowerCase()}</button>
+        <button type="button" className="pill" onClick={onCancel}>Cancel</button>
+      </div>
     </fieldset>
   );
 }
@@ -152,7 +154,7 @@ export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, 
         <label className="check"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />Favorite (can run long on weeknights)</label>
         <label className="check"><input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />Good for a big batch (reheats well)</label>
       </div>
-      <p className="small">Pick every swap this dinner can use. The planner chooses one of each kind per night. Swaps are optional when you'd rather add named versions (Soups → Chili, Lentil soup).</p>
+      <p className="small">The parts of this dinner that change from week to week. Tap every option you'd make it with; the planner picks one from each row. Skip these if you'd rather use named versions (Soups → Chili, Lentil soup).</p>
       {KINDS.map(({ kind, label }) => (
         <div key={kind}>
           <div className="label">{label}</div>
