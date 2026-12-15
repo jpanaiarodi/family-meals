@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { OFF_NIGHTS, KIND_LABEL, type BrickKind, type CoreMeal, type Household, type Member, type Slot, type TodayMeal, type TodayPerson, type WeekMeals, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
+import { OFF_NIGHTS, type BrickKind, type CoreMeal, type Household, type Member, type Slot, type TodayMeal, type TodayPerson, type WeekMeals, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
 import { Modal } from '../components/Modal';
@@ -22,7 +22,6 @@ function weekName(weekOf?: string) {
 }
 
 const OFF_KINDS = Object.keys(OFF_NIGHTS) as OffKind[];
-const KINDS: BrickKind[] = ['protein', 'flavor', 'veg', 'carb'];
 
 /** Week settings: how many dinners, big-batch nights, weeknight time limit, what other nights are. */
 function SettingsForm({ household, onSaved, onCancel }: { household: Household; onSaved: () => void; onCancel: () => void }) {
@@ -350,7 +349,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
               <p className="small">{[versionMeal.minutes != null && `${versionMeal.minutes} min`, versionMeal.favorite && 'Favorite'].filter(Boolean).join(' · ')}</p>
               {versionMeal.versions.length > 0 && (
                 <fieldset className="versionrow">
-                  <legend>Your versions</legend>
+                  <legend>Which version?</legend>
                   <div className="chips">
                     {versionMeal.versions.length > 1 && (
                       <button type="button" className={`chip pickchip${version!.named === undefined ? ' chosen' : ''}`} aria-pressed={version!.named === undefined}
@@ -363,35 +362,15 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                   </div>
                 </fieldset>
               )}
-              {!versionMeal.versions_only && versionMeal.bricks.some((b) => b.kind === 'protein') && (
-                <>
-                  {versionMeal.versions.length > 0 && <h4 className="label mixhead">Or mix your own</h4>}
-              {KINDS.filter((k) => versionMeal.bricks.some((b) => b.kind === k)).map((k) => {
-                const options = versionMeal.bricks.filter((b) => b.kind === k);
-                return (
-                  <fieldset key={k} className="versionrow">
-                    <legend>{KIND_LABEL[k]}</legend>
-                    <div className="chips">
-                      {options.length > 1 && (
-                        <button type="button" className={`chip pickchip${version!.named == null && version!.bricks[k] == null ? ' chosen' : ''}`} aria-pressed={version!.named == null && version!.bricks[k] == null}
-                          onClick={() => setVersion({ meal: versionMeal.id, bricks: { ...version!.bricks, [k]: undefined }, named: null })}>🎲 Surprise me</button>
-                      )}
-                      {options.map((b) => {
-                        const on = version!.named == null && (options.length === 1 || version!.bricks[k] === b.id);
-                        return (
-                          <button key={b.id} type="button" className={`chip pickchip${on ? ' chosen' : ''}`} aria-pressed={on} disabled={options.length === 1}
-                            onClick={() => setVersion({ meal: versionMeal.id, bricks: { ...version!.bricks, [k]: b.id }, named: null })}>{b.name}</button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                );
-              })}
-                </>
+              {!versionMeal.versions.length && (
+                <p className="card dashed muted small">{versionMeal.bricks.some((b) => b.kind === 'protein')
+                  ? 'No versions yet: the planner will put one together from its usual ingredients and save it as a version.'
+                  : 'No versions yet. Add one in the Meal Bank to cook it.'}</p>
               )}
               <p className="small muted"><a href="#meals">Add or edit versions in the Meal Bank ›</a></p>
               <div className="row actions sticky-actions">
-                <button type="button" className="pill on" onClick={() => choose(choosing, version!.named != null ? { core_meal_id: versionMeal.id, version: version!.named } : { core_meal_id: versionMeal.id, bricks: version!.bricks })}>
+                <button type="button" className="pill on" disabled={!versionMeal.versions.length && !versionMeal.bricks.some((b) => b.kind === 'protein')}
+                  onClick={() => choose(choosing, version!.named != null ? { core_meal_id: versionMeal.id, version: version!.named } : { core_meal_id: versionMeal.id })}>
                   Cook this {fmt(choosing.date, { weekday: 'long' })}
                 </button>
                 <button type="button" className="pill" onClick={() => setVersion(null)}>Back</button>
@@ -447,9 +426,9 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                     const now = choosing.kind === 'cook' && choosing.core_meal === m.name;
                     return (
                       <li key={m.id}>
-                        <button type="button" className={`pickrow${now ? ' current' : ''}`} onClick={() => setVersion({ meal: m.id, bricks: {}, named: m.versions.length ? undefined : null })}>
+                        <button type="button" className={`pickrow${now ? ' current' : ''}`} onClick={() => setVersion({ meal: m.id, bricks: {}, named: m.versions.length === 1 ? m.versions[0].id : undefined })}>
                           <span className="pr-name">{m.name}</span>
-                          <span className="pr-sub">{now ? 'Now' : m.minutes != null ? `${m.minutes} min` : ''}</span>
+                          <span className="pr-sub">{now ? 'Now' : m.versions.length ? `${m.versions.length} version${m.versions.length > 1 ? 's' : ''}` : 'no versions'}</span>
                           <span className="chev" aria-hidden="true">›</span>
                         </button>
                       </li>

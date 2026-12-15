@@ -6,8 +6,8 @@ export interface PlanBrick { id: number; kind: BrickKind; name: string }
 export interface PlanMeal {
   id: number; name: string; minutes: number | null;
   favorite: boolean; good_cook_twice: boolean; bricks: PlanBrick[];
-  /** Named versions (Soups → Chili, Lentil soup); versions_only = plan nothing else */
-  versions?: PlanVersion[]; versions_only?: boolean;
+  /** Named versions (Soups → Chili, Lentil soup). With any, the planner picks from these only. */
+  versions?: PlanVersion[];
 }
 export interface PlanVersion { id: number; title: string; bricks: Partial<Record<BrickKind, PlanBrick>>; tags: string[] }
 export interface PlannerSettings { weeknight_max_min: number }
@@ -23,8 +23,8 @@ export interface PickedDinner {
 /** A named version as a picked dinner. */
 export const fromVersion = (meal: PlanMeal, v: PlanVersion): PickedDinner =>
   ({ meal, bricks: v.bricks, title: v.title, combo: `v${v.id}`, remixId: v.id, extraTags: v.tags });
-/** Plan this dinner from its named versions only? (also when it has no protein swap to build from) */
-export const usesVersions = (m: PlanMeal) => !!m.versions?.length && (!!m.versions_only || !m.bricks.some((b) => b.kind === 'protein'));
+/** A category with versions is planned from them; one without (older setups) mixes its parts. */
+export const usesVersions = (m: PlanMeal) => !!m.versions?.length;
 
 const KINDS: BrickKind[] = ['protein', 'veg', 'flavor', 'carb'];
 export const isWeeknight = (dayIndex: number) => dayIndex >= 1 && dayIndex <= 5; // Mon–Fri
@@ -115,12 +115,13 @@ export function pickDinner(meals: PlanMeal[], c: PickContext): PickedDinner | nu
   // Take the best-scoring meal that still has a remix not made recently
   let fallback: PickedDinner | null = null;
   for (const meal of ranked) {
-    // Named versions: a versions-only dinner picks one; others try one about half the time
-    if (meal.versions?.length && (usesVersions(meal) || c.rand() < 0.5)) {
-      const fresh = meal.versions.filter((v) => !c.recentCombos.has(`v${v.id}`));
+    // Pick one of the category's versions you haven't had lately
+    if (usesVersions(meal)) {
+      const vs = meal.versions!;
+      const fresh = vs.filter((v) => !c.recentCombos.has(`v${v.id}`));
       if (fresh.length) return fromVersion(meal, fresh[Math.floor(c.rand() * fresh.length)]);
-      fallback ??= fromVersion(meal, meal.versions[Math.floor(c.rand() * meal.versions.length)]);
-      if (usesVersions(meal)) continue;
+      fallback ??= fromVersion(meal, vs[Math.floor(c.rand() * vs.length)]);
+      continue;
     }
     const want = c.preferred?.get(meal.id);
     if (want) {

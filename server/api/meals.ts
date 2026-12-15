@@ -1,14 +1,16 @@
 import { json, type Data, type Env } from '../env';
 import type { Brick, BrickKind, CoreMeal } from '../../shared/types';
 import { Invalid, text, url } from '../validate';
+import { DINNER_LINES } from '../dinner-lines';
+import { howText, loadMethod, versionSteps } from '../method-steps';
 
-type MealRow = { id: number; slot_no: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number; source_url: string | null; versions_only: number };
+type MealRow = { id: number; slot_no: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number; source_url: string | null };
 
 // GET /api/meals → the core rotation with each meal's swappable bricks and remixes
 export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data }) => {
   const hid = data.user.household_id;
   const [meals, bricks, remixes, named, vlines] = await env.DB.batch([
-    env.DB.prepare('SELECT id, slot_no, name, minutes, favorite, good_cook_twice, source_url, versions_only FROM core_meals WHERE household_id = ? AND active = 1 ORDER BY slot_no').bind(hid),
+    env.DB.prepare('SELECT id, slot_no, name, minutes, favorite, good_cook_twice, source_url FROM core_meals WHERE household_id = ? AND active = 1 ORDER BY slot_no').bind(hid),
     env.DB.prepare(
       `SELECT cmb.core_meal_id, b.id, b.kind, b.name FROM core_meal_bricks cmb
          JOIN bricks b ON b.id = cmb.brick_id JOIN core_meals c ON c.id = cmb.core_meal_id
@@ -21,19 +23,20 @@ export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data
          FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id
         WHERE c.household_id = ? AND r.named = 1 AND r.status != 'retired' ORDER BY lower(r.title)`).bind(hid),
     env.DB.prepare(
-      `SELECT ri.remix_id, ri.ingredient_id, ri.qty, ri.unit, i.name FROM remix_ingredients ri JOIN ingredients i ON i.id = ri.ingredient_id
-         JOIN remixes r ON r.id = ri.remix_id JOIN core_meals c ON c.id = r.core_meal_id
-        WHERE c.household_id = ? AND r.named = 1 ORDER BY i.name`).bind(hid),
+      `SELECT x.remix_id, x.ingredient_id, SUM(x.qty) AS qty, x.unit, x.side, i.name FROM (${DINNER_LINES}) x JOIN ingredients i ON i.id = x.ingredient_id
+         JOIN remixes r ON r.id = x.remix_id JOIN core_meals c ON c.id = r.core_meal_id
+        WHERE c.household_id = ? AND r.named = 1 GROUP BY x.remix_id, x.ingredient_id, x.unit, x.side ORDER BY i.name`).bind(hid),
   ]);
+  const method = await loadMethod(env.DB, hid);
   type NamedRow = { core_meal_id: number; id: number; title: string; last_made: string | null; source_url: string | null; steps: string | null;
     protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
-  const vl = vlines.results as { remix_id: number; ingredient_id: number; qty: number; unit: string; name: string }[];
-  const how = (steps: string | null) => (steps ? (JSON.parse(steps) as { text: string }[]).map((x) => x.text).join('\n') : '');
+  const vl = vlines.results as { remix_id: number; ingredient_id: number; qty: number; unit: string; side: number; name: string }[];
+  const line = ({ ingredient_id, qty, unit, name }: (typeof vl)[number]) => ({ ingredient_id, qty: Math.round(qty * 100) / 100, unit, name });
   const versions = (named.results as NamedRow[]).map((v) => ({
     core_meal_id: v.core_meal_id,
-    v: { id: v.id, title: v.title, source_url: v.source_url, last_made: v.last_made, how: how(v.steps),
-      bricks: { protein: v.protein_id, veg: v.veg_id, flavor: v.flavor_id, carb: v.carb_id },
-      ingredients: vl.filter((l) => l.remix_id === v.id).map(({ ingredient_id, qty, unit, name }) => ({ ingredient_id, qty, unit, name })) },
+    v: { id: v.id, title: v.title, source_url: v.source_url, last_made: v.last_made, how: howText(versionSteps(v, method)),
+      ingredients: vl.filter((l) => l.remix_id === v.id && !l.side).map(line),
+      sides: vl.filter((l) => l.remix_id === v.id && l.side).map(line) },
   }));
   const b = bricks.results as (Brick & { core_meal_id: number })[];
   const r = remixes.results as (CoreMeal['remixes'][number] & { core_meal_id: number })[];
@@ -45,7 +48,6 @@ export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env, data
     bricks: b.filter((x) => x.core_meal_id === m.id).map(({ id, kind, name }) => ({ id, kind, name })),
     remixes: r.filter((x) => x.core_meal_id === m.id).map(({ id, title, last_made, status, source }) => ({ id, title, last_made, status, source })),
     versions: versions.filter((x) => x.core_meal_id === m.id).map((x) => x.v),
-    versions_only: !!m.versions_only,
   }));
   return json(out);
 };

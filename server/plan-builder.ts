@@ -17,7 +17,7 @@ async function load(env: Env, hid: number, dates: string[]) {
   const db = env.DB;
   const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, retired, kept, soon, personal, named, vtags] = await db.batch([
     db.prepare('SELECT dinners_per_week, off_night, cook_twice, weeknight_max_min, no_repeat_weeks FROM households WHERE id = ?').bind(hid),
-    db.prepare('SELECT id, name, minutes, favorite, good_cook_twice, versions_only FROM core_meals WHERE household_id = ? AND active = 1').bind(hid),
+    db.prepare('SELECT id, name, minutes, favorite, good_cook_twice FROM core_meals WHERE household_id = ? AND active = 1').bind(hid),
     db.prepare(`SELECT cmb.core_meal_id, b.id, b.kind, b.name FROM core_meal_bricks cmb JOIN bricks b ON b.id = cmb.brick_id
                 JOIN core_meals c ON c.id = cmb.core_meal_id WHERE c.household_id = ?`).bind(hid),
     db.prepare(`SELECT p.date, r.id AS remix_id, r.named, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM plan_days p
@@ -41,24 +41,33 @@ async function load(env: Env, hid: number, dates: string[]) {
                 WHERE m.household_id = ? AND pm.archived = 0 AND (pm.usual = 1 OR pm.id IN (SELECT personal_meal_id FROM personal_picks WHERE week_of = ?))`).bind(hid, dates[0]),
     db.prepare(`SELECT r.id, r.core_meal_id, r.title, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id
                 WHERE c.household_id = ? AND r.named = 1 AND r.status != 'retired'`).bind(hid),
-    db.prepare(`SELECT ri.remix_id, i.tags FROM remix_ingredients ri JOIN ingredients i ON i.id = ri.ingredient_id
+    db.prepare(`SELECT ri.remix_id, ri.ingredient_id, ri.side, i.name, i.aisle, i.tags FROM remix_ingredients ri JOIN ingredients i ON i.id = ri.ingredient_id
                 JOIN remixes r ON r.id = ri.remix_id JOIN core_meals c ON c.id = r.core_meal_id WHERE c.household_id = ? AND r.named = 1`).bind(hid),
   ]);
 
   const settings = hh.results[0] as { dinners_per_week: number; off_night: string; cook_twice: number; weeknight_max_min: number; no_repeat_weeks: number };
   const brickRows = bricks.results as (PlanBrick & { core_meal_id: number })[];
   type NamedRow = { id: number; core_meal_id: number; title: string; protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
+  // A version's own ingredients: their tags (dairy, corn…) for plate notes, and its main protein and veg spotted by aisle
+  type VLine = { remix_id: number; ingredient_id: number; side: number; name: string; aisle: string | null; tags: string };
+  const vLines = vtags.results as VLine[];
   const vTags = new Map<number, string[]>();
-  for (const t of vtags.results as { remix_id: number; tags: string }[]) vTags.set(t.remix_id, [...(vTags.get(t.remix_id) ?? []), ...JSON.parse(t.tags || '[]')]);
-  const planMeals: PlanMeal[] = (meals.results as { id: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number; versions_only: number }[])
+  for (const t of vLines) vTags.set(t.remix_id, [...(vTags.get(t.remix_id) ?? []), ...JSON.parse(t.tags || '[]')]);
+  const spot = (id: number, aisle: string, kind: BrickKind): PlanBrick | undefined => {
+    const l = vLines.find((x) => x.remix_id === id && !x.side && x.aisle === aisle);
+    return l ? { id: -l.ingredient_id, kind, name: l.name } : undefined;
+  };
+  const planMeals: PlanMeal[] = (meals.results as { id: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number }[])
     .map((m) => {
       const own = brickRows.filter((b) => b.core_meal_id === m.id).map(({ id, kind, name }) => ({ id, kind, name }));
       const versions: PlanVersion[] = (named.results as NamedRow[]).filter((v) => v.core_meal_id === m.id).map((v) => {
         const vb: PlanVersion['bricks'] = {};
         for (const k of KINDS) { const b = own.find((x) => x.id === v[`${k}_id` as const]); if (b) vb[k] = b; }
+        vb.protein ??= spot(v.id, 'Protein', 'protein');
+        vb.veg ??= spot(v.id, 'Produce', 'veg');
         return { id: v.id, title: v.title, bricks: vb, tags: vTags.get(v.id) ?? [] };
       });
-      return { ...m, favorite: !!m.favorite, good_cook_twice: !!m.good_cook_twice, versions_only: !!m.versions_only, bricks: own, versions };
+      return { ...m, favorite: !!m.favorite, good_cook_twice: !!m.good_cook_twice, bricks: own, versions };
     });
 
   const hist = history.results as { date: string; remix_id: number; named: number; core_meal_id: number; protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null }[];
@@ -104,8 +113,12 @@ async function remixId(env: Env, d: PickedDinner): Promise<number> {
       ORDER BY named DESC, id LIMIT 1`,
   ).bind(d.meal.id, ...ids).first<{ id: number }>();
   if (found) return found.id;
+  // A new mix (a category with no versions yet) becomes a version, unless one already has that name
+  const same = await env.DB.prepare(`SELECT id FROM remixes WHERE core_meal_id = ? AND named = 1 AND status != 'retired' AND lower(title) = lower(?) LIMIT 1`)
+    .bind(d.meal.id, d.title).first<{ id: number }>();
+  if (same) return same.id;
   const row = await env.DB.prepare(
-    `INSERT INTO remixes (core_meal_id, protein_id, veg_id, flavor_id, carb_id, title) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+    `INSERT INTO remixes (core_meal_id, protein_id, veg_id, flavor_id, carb_id, title, named) VALUES (?, ?, ?, ?, ?, ?, 1) RETURNING id`,
   ).bind(d.meal.id, ...ids, d.title).first<{ id: number }>();
   return row!.id;
 }
@@ -193,6 +206,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
       // Your pick: that dinner, with swaps chosen by the usual rules (or its first swaps if nothing fits)
       const full = mealById.get(choice.pick);
       if (!full) throw new Error('Unknown dinner');
+      if (!full.versions?.length && !full.bricks.some((b) => b.kind === 'protein')) throw new Error(`${full.name} has no versions yet. Add one in the Meal Bank first.`);
       if (choice.version != null) {
         const v = full.versions?.find((x) => x.id === choice.version);
         if (!v) throw new Error('That version isn\'t part of this dinner');

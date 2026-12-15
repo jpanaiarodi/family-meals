@@ -9,7 +9,7 @@ import { onRequestGet as plan } from './api/plan';
 import { onRequestPatch as patchMember } from './api/members/[id]';
 import { onRequestGet as meals, onRequestPost as addMeal } from './api/meals';
 import { onRequestPatch as patchMeal, onRequestDelete as deleteMeal } from './api/meals/[id]';
-import { onRequestPost as addVersion, onRequestPut as putVersion, onRequestDelete as deleteVersion, onRequestPatch as versionsOnly } from './api/versions';
+import { onRequestPost as addVersion, onRequestPut as putVersion, onRequestDelete as deleteVersion } from './api/versions';
 import { onRequestGet as bricks, onRequestPost as addBrick } from './api/bricks';
 import { onRequestPost as addIngredient } from './api/ingredients';
 import { onRequestPost as suggestRemix } from './api/remixes/suggest';
@@ -54,7 +54,6 @@ const routes: [method: string, pattern: RegExp, handler: Handler, keys: string[]
   ['PATCH', /^\/api\/meals\/(\d+)$/, patchMeal, ['id']],
   ['DELETE', /^\/api\/meals\/(\d+)$/, deleteMeal, ['id']],
   ['POST', /^\/api\/meals\/(\d+)\/versions$/, addVersion, ['id']],
-  ['PATCH', /^\/api\/meals\/(\d+)\/versions-only$/, versionsOnly, ['id']],
   ['PUT', /^\/api\/versions\/(\d+)$/, putVersion, ['id']],
   ['DELETE', /^\/api\/versions\/(\d+)$/, deleteVersion, ['id']],
   ['GET', /^\/api\/bricks$/, bricks, []],

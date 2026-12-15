@@ -81,7 +81,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
     db.prepare('SELECT seq, brick_kind, title, text, timer_min FROM core_meal_steps WHERE core_meal_id = ? ORDER BY seq').bind(day.core_meal_id),
     db.prepare(`SELECT s.brick_id, b.kind, s.core_meal_id, s.title, s.text, s.timer_min FROM brick_steps s JOIN bricks b ON b.id = s.brick_id
                 WHERE s.brick_id IN (${ph}) AND s.core_meal_id IN (0, ?)`).bind(...brickIds, day.core_meal_id),
-    db.prepare(`SELECT x.brick_id, x.ingredient_id, i.name, i.tags, i.nutrients, i.unit_grams, x.qty, x.unit FROM (${DINNER_LINES}) x JOIN ingredients i ON i.id = x.ingredient_id
+    db.prepare(`SELECT x.brick_id, x.side, x.ingredient_id, i.name, i.tags, i.nutrients, i.unit_grams, x.qty, x.unit FROM (${DINNER_LINES}) x JOIN ingredients i ON i.id = x.ingredient_id
                 WHERE x.remix_id = ? ORDER BY i.aisle, i.name`).bind(day.remix_id),
     db.prepare('SELECT member_id, note, portion FROM plates WHERE plan_day_id = ?').bind(day.id),
     db.prepare('SELECT id, name, kind, track_numbers FROM members WHERE household_id = ? ORDER BY id').bind(hid),
@@ -92,7 +92,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   const people = members.results as { id: number; name: string; kind: 'adult' | 'child'; track_numbers: number }[];
   const avoid = avoids.results as { member_id: number; tag: string; swap_note: string | null }[];
   const plateNote = new Map((plates.results as { member_id: number; note: string | null }[]).map((p) => [p.member_id, p.note ?? '']));
-  const ingRows = ings.results as { brick_id: number; ingredient_id: number; name: string; tags: string; nutrients: string | null; unit_grams: string; qty: number; unit: string }[];
+  const ingRows = ings.results as { brick_id: number; side: number; ingredient_id: number; name: string; tags: string; nutrients: string | null; unit_grams: string; qty: number; unit: string }[];
   const tagsByBrick = new Map<number, Set<string>>();
   for (const r of ingRows) for (const t of JSON.parse(r.tags || '[]') as string[]) {
     if (!tagsByBrick.has(r.brick_id)) tagsByBrick.set(r.brick_id, new Set());
@@ -106,7 +106,7 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
   const ingredients = ingRows.map((r) => {
     const tags: string[] = JSON.parse(r.tags || '[]');
     const notes = avoid.filter((a) => tags.includes(a.tag)).map((a) => `${people.find((p) => p.id === a.member_id)?.name}: ${swapText(a)}`);
-    return { name: r.name, qty: Math.round(r.qty * mult * 100) / 100, unit: r.unit, note: notes.join('; ') || null };
+    return { name: r.name, qty: Math.round(r.qty * mult * 100) / 100, unit: r.unit, note: notes.join('; ') || null, side: !!r.side };
   });
 
   // Steps: your own version if you saved one, otherwise built from the method

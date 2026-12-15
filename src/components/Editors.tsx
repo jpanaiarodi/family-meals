@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadNutrition, macrosFor } from '../macros';
 import {
-  SECTIONS, UNITS, type BrickFull, type BrickKind, type CoreMeal, type IngredientLine,
+  SECTIONS, UNITS, type CoreMeal, type IngredientLine,
   type Member, type NutritionRow, type PantryItem, type PersonalMeal, type Slot, type DinnerVersion
 } from '../../shared/types';
 import { api, ApiError } from '../api';
@@ -32,14 +32,11 @@ function MealMacros({ lines, member }: { lines: IngredientLine[]; member: Member
 }
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Could not save');
-const KINDS: { kind: BrickKind; label: string }[] = [
-  { kind: 'protein', label: 'Protein' }, { kind: 'veg', label: 'Veg' }, { kind: 'flavor', label: 'Flavor' }, { kind: 'carb', label: 'Starch' },
-];
 
 /** Ingredient rows with amounts; search existing foods or add a new one. */
-export function IngredientRows({ value, onChange, foods, onFoodAdded, note }: {
+export function IngredientRows({ value, onChange, foods, onFoodAdded, note, label = 'Ingredients' }: {
   value: IngredientLine[]; onChange: (v: IngredientLine[]) => void; foods: PantryItem[];
-  onFoodAdded: (f: PantryItem) => void; note?: string;
+  onFoodAdded: (f: PantryItem) => void; note?: string; label?: string;
 }) {
   const [q, setQ] = useState('');
   const [section, setSection] = useState<string>('Produce');
@@ -58,7 +55,7 @@ export function IngredientRows({ value, onChange, foods, onFoodAdded, note }: {
   const set = (i: number, patch: Partial<IngredientLine>) => onChange(value.map((v, n) => (n === i ? { ...v, ...patch } : v)));
   return (
     <div className="ingrows">
-      <div className="label">Ingredients{note ? <span className="small"> · {note}</span> : null}</div>
+      <div className="label">{label}{note ? <span className="small"> · {note}</span> : null}</div>
       {value.map((v, i) => (
         <div key={v.ingredient_id} className="row ingrow">
           <span className="grow">{v.name ?? foods.find((f) => f.ingredient_id === v.ingredient_id)?.name}</span>
@@ -92,86 +89,26 @@ export function IngredientRows({ value, onChange, foods, onFoodAdded, note }: {
   );
 }
 
-export function BrickForm({ kind, foods, onFoodAdded, onSaved, onCancel }: {
-  kind: BrickKind; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void; onSaved: (id: number) => void; onCancel: () => void;
-}) {
-  const label = KINDS.find((x) => x.kind === kind)?.label ?? kind;
-  const [lines, setLines] = useState<IngredientLine[]>([]);
-  const [name, setName] = useState('');
-  const [tip, setTip] = useState('');
-  const [showTip, setShowTip] = useState(false);
-  const [err, setErr] = useState('');
-  const first = lines[0] ? lines[0].name ?? foods.find((f) => f.ingredient_id === lines[0].ingredient_id)?.name ?? '' : '';
-  const save = async () => {
-    try {
-      const r = await api.addBrick({ kind, name: name.trim() || first, ingredients: lines, step: { title: '', text: tip, timer_min: null } });
-      onSaved(r.id);
-    } catch (e) { setErr(errText(e)); }
-  };
-  return (
-    <fieldset className="card subform brickform">
-      <legend>New {label.toLowerCase()}</legend>
-      <IngredientRows value={lines} onChange={setLines} foods={foods} onFoodAdded={onFoodAdded} note="how much for one family dinner" />
-      {lines.length > 1 || kind === 'flavor' ? (
-        <label className="field">Call it<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={kind === 'flavor' ? 'e.g. Honey garlic' : first || 'Name'} /></label>
-      ) : null}
-      {showTip ? (
-        <label className="field">Cooking tip (optional)<textarea rows={2} value={tip} maxLength={1000} onChange={(e) => setTip(e.target.value)} placeholder="e.g. Air fry 18 min at 400°F" /></label>
-      ) : <button type="button" className="linkbtn small" onClick={() => setShowTip(true)}>+ Add a cooking tip</button>}
-      {err && <p className="error" role="alert">{err}</p>}
-      <div className="row actions">
-        <button type="button" className="pill on" onClick={save} disabled={!lines.length}>Add {first ? first.toLowerCase() : label.toLowerCase()}</button>
-        <button type="button" className="pill" onClick={onCancel}>Cancel</button>
-      </div>
-    </fieldset>
-  );
-}
-
-export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, onSaved, onCancel }: {
-  meal?: CoreMeal; bricks: BrickFull[]; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void;
-  onBricksChanged: () => Promise<void>; onSaved: () => void; onCancel: () => void;
-}) {
+/** A dinner category (Tacos, Soups): name, time and a few flags. What you cook goes in its versions. */
+export function DinnerForm({ meal, onSaved, onCancel }: { meal?: CoreMeal; onSaved: (id: number) => void; onCancel: () => void }) {
   const [name, setName] = useState(meal?.name ?? '');
   const [minutes, setMinutes] = useState(meal?.minutes?.toString() ?? '');
-  const [link, setLink] = useState(meal?.source_url ?? '');
   const [favorite, setFavorite] = useState(meal?.favorite ?? false);
   const [twice, setTwice] = useState(meal?.good_cook_twice ?? false);
-  const [picked, setPicked] = useState<number[]>(meal?.bricks.map((b) => b.id) ?? []);
-  const [newKind, setNewKind] = useState<BrickKind | null>(null);
   const [err, setErr] = useState('');
-  const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const save = async () => {
-    const body = { name, minutes: minutes ? Number(minutes) : null, favorite, good_cook_twice: twice, brick_ids: picked, source_url: link.trim() || null };
-    try { if (meal) await api.editDinner(meal.id, body); else await api.addDinner(body); onSaved(); } catch (e) { setErr(errText(e)); }
+    // Older categories keep their parts behind the scenes until each version is edited
+    const body = { name, minutes: minutes ? Number(minutes) : null, favorite, good_cook_twice: twice, brick_ids: meal?.bricks.map((b) => b.id) ?? [], source_url: meal?.source_url ?? null };
+    try { if (meal) { await api.editDinner(meal.id, body); onSaved(meal.id); } else onSaved((await api.addDinner(body)).id); } catch (e) { setErr(errText(e)); }
   };
   return (
-    <div className="card form">
-      <h2>{meal ? `Edit ${meal.name}` : 'New dinner'}</h2>
-      <label className="field">Name<input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Stir-fry night" /></label>
-      <label className="field">Recipe link (optional)<input type="url" inputMode="url" value={link} maxLength={500} onChange={(e) => setLink(e.target.value)} placeholder="Paste the web address of the recipe you use" /></label>
-      <div className="row">
-        <label className="field mins">Minutes<input type="number" inputMode="numeric" min={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />Favorite (can run long on weeknights)</label>
-        <label className="check"><input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />Good for a big batch (reheats well)</label>
-      </div>
-      <p className="small">The parts of this dinner that change from week to week. Tap every option you'd make it with; the planner picks one from each row. Skip these if you'd rather use named versions (Soups → Chili, Lentil soup).</p>
-      {KINDS.map(({ kind, label }) => (
-        <div key={kind}>
-          <div className="label">{label}</div>
-          <div className="chips tight">
-            {bricks.filter((b) => b.kind === kind).map((b) => (
-              <button type="button" key={b.id} className={`chip pickchip ${picked.includes(b.id) ? 'chosen' : ''}`} aria-pressed={picked.includes(b.id)} onClick={() => toggle(b.id)}>{b.name}</button>
-            ))}
-            <button type="button" className="chip pickchip addchip" onClick={() => setNewKind(kind)}>+ New {label.toLowerCase()}</button>
-          </div>
-          {newKind === kind && (
-            <BrickForm kind={kind} foods={foods} onFoodAdded={onFoodAdded} onCancel={() => setNewKind(null)}
-              onSaved={async (id) => { await onBricksChanged(); setPicked((p) => [...p, id]); setNewKind(null); }} />
-          )}
-        </div>
-      ))}
+    <div className="form">
+      <label className="field">Name<input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Stir-fry" autoFocus={!meal} /></label>
+      <label className="field mins">Usual time (min)<input type="number" inputMode="numeric" min={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
+      <label className="check"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />Favorite (can run long on weeknights)</label>
+      <label className="check"><input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />Good for a big batch (reheats well)</label>
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row actions"><button type="button" className="pill on" onClick={save}>{meal ? 'Save changes' : 'Add to rotation'}</button><button type="button" className="pill" onClick={onCancel}>Cancel</button></div>
+      <div className="row actions"><button type="button" className="pill on" onClick={save}>{meal ? 'Save changes' : 'Add category'}</button><button type="button" className="pill" onClick={onCancel}>Cancel</button></div>
     </div>
   );
 }
@@ -212,44 +149,30 @@ export function PersonalForm({ meal, member, slot, foods, onFoodAdded, onSaved, 
   );
 }
 
-/** A named version of a dinner: Soups → Chili. Its own ingredients (for the whole pot), any of the dinner's swaps, a link and steps. */
+/** A version of a dinner category: Soups → Chili. Its ingredients, sides, recipe link and steps. */
 export function VersionForm({ meal, version, foods, onFoodAdded, onSaved, onCancel }: {
   meal: CoreMeal; version?: DinnerVersion; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void; onSaved: () => void; onCancel: () => void;
 }) {
   const [title, setTitle] = useState(version?.title ?? '');
   const [link, setLink] = useState(version?.source_url ?? '');
-  const [picked, setPicked] = useState<Partial<Record<BrickKind, number | null>>>(version?.bricks ?? {});
   const [lines, setLines] = useState<IngredientLine[]>(version?.ingredients ?? []);
+  const [sides, setSides] = useState<IngredientLine[]>(version?.sides ?? []);
   const [how, setHow] = useState(version?.how ?? '');
   const [removing, setRemoving] = useState(false);
   const [err, setErr] = useState('');
-  const body = () => ({ title, source_url: link.trim() || null, bricks: picked, ingredients: lines, how });
   const save = async () => {
-    try { if (version) await api.editVersion(version.id, body()); else await api.addVersion(meal.id, body()); onSaved(); } catch (e) { setErr(errText(e)); }
+    const body = { title, source_url: link.trim() || null, ingredients: lines, sides, how };
+    try { if (version) await api.editVersion(version.id, body); else await api.addVersion(meal.id, body); onSaved(); } catch (e) { setErr(errText(e)); }
   };
   const remove = async () => { try { await api.deleteVersion(version!.id); onSaved(); } catch (e) { setErr(errText(e)); } };
-  const kinds = KINDS.filter(({ kind }) => meal.bricks.some((b) => b.kind === kind));
   return (
     <div className="form versionform">
-      <label className="field">Name<input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Chili" autoFocus /></label>
+      <label className="field">Name<input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={`e.g. ${meal.name.toLowerCase().includes('taco') ? 'Pineapple chicken tacos' : 'Chili'}`} autoFocus={!version} /></label>
       <label className="field">Recipe link (optional)<input type="url" inputMode="url" value={link} maxLength={500} onChange={(e) => setLink(e.target.value)} placeholder="Paste the web address of the recipe" /></label>
-      {kinds.length > 0 && <>
-        <p className="small">Uses any of {meal.name}'s swaps? (optional)</p>
-        {kinds.map(({ kind, label }) => (
-          <div key={kind} className="versionrow">
-            <div className="label">{label}</div>
-            <div className="chips tight">
-              <button type="button" className={`chip pickchip${picked[kind] == null ? ' chosen' : ''}`} aria-pressed={picked[kind] == null}
-                onClick={() => setPicked((p) => ({ ...p, [kind]: null }))}>None</button>
-              {meal.bricks.filter((b) => b.kind === kind).map((b) => (
-                <button type="button" key={b.id} className={`chip pickchip${picked[kind] === b.id ? ' chosen' : ''}`} aria-pressed={picked[kind] === b.id}
-                  onClick={() => setPicked((p) => ({ ...p, [kind]: b.id }))}>{b.name}</button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </>}
       <IngredientRows value={lines} onChange={setLines} foods={foods} onFoodAdded={onFoodAdded} note="for one family dinner; leftovers scale it up" />
+      <div className="sidesbox">
+        <IngredientRows value={sides} onChange={setSides} foods={foods} onFoodAdded={onFoodAdded} label="Recommended sides" note="optional, e.g. side salad, cornbread" />
+      </div>
       <label className="field">How to make it (optional)
         <textarea rows={4} value={how} maxLength={4000} onChange={(e) => setHow(e.target.value)} placeholder={'One step per line, e.g.\nBrown the beef with onion\nAdd beans, tomatoes and spices; simmer 30 min'} />
       </label>

@@ -26,7 +26,6 @@ const httpApi = {
   addVersion: (mealId: number, v: VersionInput) => call<{ id: number }>(`/meals/${mealId}/versions`, { method: 'POST', body: JSON.stringify(v) }),
   editVersion: (id: number, v: VersionInput) => call<{ ok: true }>(`/versions/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
   deleteVersion: (id: number) => call<{ ok: true }>(`/versions/${id}`, { method: 'DELETE' }),
-  versionsOnly: (mealId: number, on: boolean) => call<{ ok: true }>(`/meals/${mealId}/versions-only`, { method: 'PATCH', body: JSON.stringify({ on }) }),
   removeDinner: (id: number) => call<{ ok: true }>(`/meals/${id}`, { method: 'DELETE' }),
   bricks: () => call<BrickFull[]>('/bricks'),
   suggestRemix: (coreMealId: number) => call<{ id: number; title: string; why: string; steps: EditableStep[] }>('/remixes/suggest', { method: 'POST', body: JSON.stringify({ core_meal_id: coreMealId }) }),

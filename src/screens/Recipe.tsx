@@ -275,14 +275,25 @@ export default function Recipe({ date, household }: { date: string; household: H
                 <div>
                   <h2>Ingredients</h2>
                   <ul className="card ingredients">
-                    {recipe.ingredients.map((i) => (
+                    {recipe.ingredients.filter((i) => !i.side).map((i) => (
                       <li key={i.name + i.unit}>
                         <span className="grow"><span>{i.name}</span>{i.note && <span className="small">{i.note}</span>}</span>
                         <strong>{amount(i.qty, i.unit)}</strong>
                       </li>
                     ))}
-                    {recipe.ingredients.length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
+                    {recipe.ingredients.filter((i) => !i.side).length === 0 && <li className="muted">Your version doesn't list ingredients.</li>}
                   </ul>
+                  {recipe.ingredients.some((i) => i.side) && <>
+                    <h2>Sides</h2>
+                    <ul className="card ingredients">
+                      {recipe.ingredients.filter((i) => i.side).map((i) => (
+                        <li key={i.name + i.unit}>
+                          <span className="grow"><span>{i.name}</span>{i.note && <span className="small">{i.note}</span>}</span>
+                          <strong>{amount(i.qty, i.unit)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </>}
                   <h2>Steps</h2>
                   <ol className="steps">
                     {recipe.steps.map((s, n) => (

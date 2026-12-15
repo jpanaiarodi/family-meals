@@ -106,14 +106,12 @@ export interface CoreMeal {
   remixes: { id: number; title: string | null; last_made: string | null; status: 'draft' | 'approved' | 'retired'; source: 'mine' | 'import' | 'ai' }[];
   /** Your named versions (Soups → Chili, Lentil soup…) */
   versions: DinnerVersion[];
-  /** The planner picks only from your named versions */
-  versions_only: boolean;
 }
 export interface DinnerVersion {
   id: number; title: string; source_url: string | null; last_made: string | null;
-  bricks: Partial<Record<BrickKind, number | null>>; ingredients: IngredientLine[]; how: string;
+  ingredients: IngredientLine[]; sides: IngredientLine[]; how: string;
 }
-export interface VersionInput { title: string; source_url: string | null; bricks: Partial<Record<BrickKind, number | null>>; ingredients: IngredientLine[]; how: string }
+export interface VersionInput { title: string; source_url: string | null; ingredients: IngredientLine[]; sides: IngredientLine[]; how: string }
 
 export type Slot = 'breakfast' | 'lunch' | 'snack';
 export interface PersonalMeal {
@@ -169,7 +167,7 @@ export interface Recipe {
   plates: { member_id: number; note: string; macros: Macros | null; missing: number }[];
   /** How tonight's numbers add up: each ingredient for one night (everyone), before any big-batch scaling. */
   nutrition_lines: { ingredient_id: number; name: string; qty: number; unit: string; grams: number | null; kcal: number | null; protein: number | null; problem: string | null }[]; // each person's plate tonight (macros null = no numbers for them)
-  ingredients: { name: string; qty: number; unit: string; note: string | null }[];
+  ingredients: { name: string; qty: number; unit: string; note: string | null; side?: boolean }[];
   steps: RecipeStep[];
   ratings: Rating[];
 }
