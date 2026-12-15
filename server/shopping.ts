@@ -1,5 +1,6 @@
 // Builds a week's shopping list from the dinner plan and everyone's personal meals,
 // minus what the pantry already has. Each row remembers who it's for and why.
+import { DINNER_LINES } from './dinner-lines';
 import type { Env } from './env';
 import type { ShoppingItem, ShoppingList } from '../shared/types';
 import { weekDates } from './week';
@@ -26,9 +27,9 @@ export async function buildList(env: Env, household_id: number, week: string | n
     db.prepare('SELECT a.member_id, a.tag FROM member_avoids a JOIN members m ON m.id = a.member_id WHERE m.household_id = ?').bind(household_id),
     db.prepare('SELECT id, tags FROM ingredients'),
     db.prepare(
-      `SELECT p.date, p.cook_twice, (SELECT COUNT(*) FROM plan_days lo WHERE lo.leftover_of = p.id) AS leftovers, r.title, bi.ingredient_id, bi.qty, bi.unit
+      `SELECT p.date, p.cook_twice, (SELECT COUNT(*) FROM plan_days lo WHERE lo.leftover_of = p.id) AS leftovers, r.title, x.ingredient_id, x.qty, x.unit
          FROM plan_days p JOIN remixes r ON r.id = p.remix_id
-         JOIN brick_ingredients bi ON bi.brick_id IN (r.protein_id, r.veg_id, r.flavor_id, r.carb_id)
+         JOIN (${DINNER_LINES}) x ON x.remix_id = r.id
         WHERE p.household_id = ? AND p.kind = 'cook' AND p.date BETWEEN ? AND ?`,
     ).bind(household_id, dates[0], dates[6]),
     db.prepare(

@@ -10,13 +10,14 @@ export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env }) =>
     `SELECT i.id, i.name, i.nutrition_status AS status, i.fdc_id, i.fdc_desc, i.nutrients, i.unit_grams,
             (SELECT json_group_array(DISTINCT unit) FROM (
                SELECT unit FROM brick_ingredients WHERE ingredient_id = i.id
-               UNION SELECT unit FROM personal_meal_ingredients WHERE ingredient_id = i.id)) AS units
+               UNION SELECT unit FROM personal_meal_ingredients WHERE ingredient_id = i.id
+               UNION SELECT unit FROM remix_ingredients WHERE ingredient_id = i.id)) AS units
        FROM ingredients i
       ORDER BY CASE i.nutrition_status WHEN 'missing' THEN 0 WHEN 'none' THEN 1 WHEN 'matched' THEN 2 ELSE 3 END, i.name`,
   ).all<{ id: number; name: string; status: NutritionRow['status']; fdc_id: number | null; fdc_desc: string | null; nutrients: string | null; unit_grams: string; units: string }>();
   // The most of each food any one dinner or meal uses, to spot weights that can't be right
   const most = new Map((await env.DB.prepare(
-    `SELECT ingredient_id, unit, MAX(qty) AS qty FROM (SELECT ingredient_id, unit, qty FROM brick_ingredients UNION ALL SELECT ingredient_id, unit, qty FROM personal_meal_ingredients) GROUP BY ingredient_id, unit`,
+    `SELECT ingredient_id, unit, MAX(qty) AS qty FROM (SELECT ingredient_id, unit, qty FROM brick_ingredients UNION ALL SELECT ingredient_id, unit, qty FROM personal_meal_ingredients UNION ALL SELECT ingredient_id, unit, qty FROM remix_ingredients) GROUP BY ingredient_id, unit`,
   ).all<{ ingredient_id: number; unit: string; qty: number }>()).results.map((r) => [`${r.ingredient_id}|${r.unit}`, r.qty]));
   const rows: NutritionRow[] = results.map((r) => {
     const unit_grams = JSON.parse(r.unit_grams || '{}') as Record<string, number>;

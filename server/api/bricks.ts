@@ -24,7 +24,7 @@ export const onRequestGet: PagesFunction<Env, string, Data> = async ({ env }) =>
 export const onRequestPost: PagesFunction<Env, string, Data> = async ({ env, request }) => {
   const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   try {
-    if (!KINDS.includes(b.kind as BrickKind)) throw new Invalid('Pick protein, veg, flavor or carb');
+    if (!KINDS.includes(b.kind as BrickKind)) throw new Invalid('Pick protein, veg, flavor or starch');
     const name = text(b.name, 40, 'Name');
     const lines = await ingredientLines(env, b.ingredients, true);
     const st = (b.step ?? {}) as Record<string, unknown>;

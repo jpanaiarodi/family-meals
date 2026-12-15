@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { BrickFull, BrickKind, CoreMeal, Household, PantryItem, PersonalMeal, Slot } from '../../shared/types';
 import { api, ApiError } from '../api';
-import { DinnerForm, PersonalForm } from '../components/Editors';
+import { DinnerForm, PersonalForm, VersionForm } from '../components/Editors';
 import { Modal } from '../components/Modal';
+import { Icon } from '../icons';
 import { PersonSwitch } from '../components/PersonSwitch';
 import { loadNutrition, macrosFor } from '../macros';
 import type { NutritionRow } from '../../shared/types';
@@ -47,7 +48,7 @@ import { fmtDate, openingWeek } from '../week';
 
 const KINDS: { kind: BrickKind; label: string }[] = [
   { kind: 'protein', label: 'Protein' }, { kind: 'veg', label: 'Veg' },
-  { kind: 'flavor', label: 'Flavor' }, { kind: 'carb', label: 'Carb' },
+  { kind: 'flavor', label: 'Flavor' }, { kind: 'carb', label: 'Starch' },
 ];
 
 /** Shared data the editors need: every swap and every food. */
@@ -66,7 +67,8 @@ function Dinners() {
   const [open, setOpen] = useState<number | 'new' | null>(null);    // which dinner's pop-up is open
   const [editing, setEditing] = useState(false);                     // showing the form inside it
   const [removing, setRemoving] = useState<number | null>(null);
-  const close = () => { setOpen(null); setEditing(false); setRemoving(null); };
+  const [vEdit, setVEdit] = useState<number | 'new' | null>(null);  // a version being added or edited
+  const close = () => { setOpen(null); setEditing(false); setRemoving(null); setVEdit(null); };
   const ed = useEditorData();
   const load = () => api.meals().then(setMeals).catch(() => setError('Could not load meals'));
   useEffect(() => { load(); }, []);
@@ -92,7 +94,8 @@ function Dinners() {
             <span className="num">{m.slot_no}</span>
             <span className="grow">
               <strong>{m.name}</strong>
-              <span className="small">{m.minutes ? `${m.minutes} min` : ''}{m.remixes.length ? ` · ${m.remixes.length} remix${m.remixes.length > 1 ? 'es' : ''}` : ''}</span>
+              <span className="small">{[m.minutes ? `${m.minutes} min` : '', m.versions.length ? `${m.versions.length} version${m.versions.length > 1 ? 's' : ''}` : '',
+                m.remixes.length ? `${m.remixes.length} remix${m.remixes.length > 1 ? 'es' : ''}` : ''].filter(Boolean).join(' · ')}</span>
             </span>
             {m.favorite && <span className="chip peach small">Favorite</span>}
             {m.good_cook_twice && <span className="chip green small">Big batch</span>}
@@ -101,11 +104,41 @@ function Dinners() {
       </div>
       {open === 'new' && <Modal title="New dinner" onClose={close} wide>{form()}</Modal>}
       {current && (
-        <Modal title={editing ? `Edit ${current.name}` : current.name} onClose={close} wide>
-          {editing ? form(current) : (
+        <Modal title={editing ? `Edit ${current.name}` : vEdit === 'new' ? `New version of ${current.name}` : vEdit != null ? `Edit ${current.versions.find((v) => v.id === vEdit)?.title ?? 'version'}` : current.name} onClose={close} wide>
+          {vEdit != null ? (
+            <VersionForm meal={current} version={vEdit === 'new' ? undefined : current.versions.find((v) => v.id === vEdit)} foods={ed.foods} onFoodAdded={ed.addFood}
+              onCancel={() => setVEdit(null)} onSaved={() => { setVEdit(null); load(); }} />
+          ) : editing ? form(current) : (
             <div className="bricks">
               <p className="small">{[current.minutes && `${current.minutes} min`, current.favorite && 'Favorite', current.good_cook_twice && 'Good for a big batch'].filter(Boolean).join(' · ')}</p>
               {current.source_url && <p className="recipelink"><a href={current.source_url} target="_blank" rel="noopener noreferrer">🔗 Recipe link ↗</a></p>}
+              <section className="versions">
+                <div className="row versionshead">
+                  <div className="label grow">Versions</div>
+                  {current.versions.length > 0 && current.bricks.some((b) => b.kind === 'protein') && (
+                    <label className="batchtoggle compact" title="Off: the planner also mixes swaps on its own">
+                      <input type="checkbox" role="switch" checked={current.versions_only}
+                        onChange={async (e) => { try { await api.versionsOnly(current.id, e.target.checked); load(); } catch (err) { setError(err instanceof ApiError ? err.message : 'Could not save'); } }} />
+                      <span><strong>Only plan these</strong></span>
+                    </label>
+                  )}
+                </div>
+                {current.versions.length ? (
+                  <ul className="versionlist">
+                    {current.versions.map((v) => (
+                      <li key={v.id}>
+                        <button type="button" className="pickrow" onClick={() => setVEdit(v.id)}>
+                          <span className="pr-name">{v.title}</span>
+                          <span className="pr-sub">{[v.ingredients.length ? `${v.ingredients.length} ingredient${v.ingredients.length > 1 ? 's' : ''}` : '', v.source_url ? '🔗' : '',
+                            v.last_made ? `made ${fmtDate(v.last_made, { month: 'short', day: 'numeric' })}` : ''].filter(Boolean).join(' · ')}</span>
+                          <span className="chev" aria-hidden="true"><Icon name="edit" size={14} /></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="small muted">Name the different ways you make it (Soups → Chili, Chicken noodle, Lentil), each with its own ingredients and recipe link.</p>}
+                <button type="button" className="pill" onClick={() => setVEdit('new')}>+ Add a version</button>
+              </section>
               {KINDS.map(({ kind, label }) => {
                 const bs = current.bricks.filter((b) => b.kind === kind);
                 return bs.length ? (

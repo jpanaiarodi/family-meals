@@ -1,4 +1,4 @@
-import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind, BrickKind, WeekMeals } from '../shared/types';
+import type { BrickFull, BrickInput, CoreMeal, DinnerInput, EditableStep, LogEntry, PersonalInput, NutritionRow, PantryItem, PantryStatus, TodayData, Household, MemberPatch, PersonalWeek, PrepList, Recipe, SessionUser, ShoppingList, WeekPlan, HouseholdSettings, OffKind, BrickKind, WeekMeals, VersionInput } from '../shared/types';
 
 import { ApiError } from './apiError';
 import { claudeApi } from './api.claude';
@@ -23,6 +23,10 @@ const httpApi = {
   meals: () => call<CoreMeal[]>('/meals'),
   addDinner: (d: DinnerInput) => call<{ id: number }>('/meals', { method: 'POST', body: JSON.stringify(d) }),
   editDinner: (id: number, d: DinnerInput) => call<{ ok: true }>(`/meals/${id}`, { method: 'PATCH', body: JSON.stringify(d) }),
+  addVersion: (mealId: number, v: VersionInput) => call<{ id: number }>(`/meals/${mealId}/versions`, { method: 'POST', body: JSON.stringify(v) }),
+  editVersion: (id: number, v: VersionInput) => call<{ ok: true }>(`/versions/${id}`, { method: 'PUT', body: JSON.stringify(v) }),
+  deleteVersion: (id: number) => call<{ ok: true }>(`/versions/${id}`, { method: 'DELETE' }),
+  versionsOnly: (mealId: number, on: boolean) => call<{ ok: true }>(`/meals/${mealId}/versions-only`, { method: 'PATCH', body: JSON.stringify({ on }) }),
   removeDinner: (id: number) => call<{ ok: true }>(`/meals/${id}`, { method: 'DELETE' }),
   bricks: () => call<BrickFull[]>('/bricks'),
   suggestRemix: (coreMealId: number) => call<{ id: number; title: string; why: string; steps: EditableStep[] }>('/remixes/suggest', { method: 'POST', body: JSON.stringify({ core_meal_id: coreMealId }) }),
@@ -35,7 +39,7 @@ const httpApi = {
   editPersonal: (id: number, p: PersonalInput) => call<{ ok: true }>(`/personal/${id}`, { method: 'PATCH', body: JSON.stringify(p) }),
   removePersonal: (id: number) => call<{ ok: true }>(`/personal/${id}`, { method: 'DELETE' }),
   generatePlan: (week: string) => call<{ ok: true }>('/plan/generate', { method: 'POST', body: JSON.stringify({ week }) }),
-  setDay: (date: string, choice: { core_meal_id: number; bricks?: Partial<Record<BrickKind, number>> } | { off: OffKind } | { leftovers: true } | { big_batch: boolean }) =>
+  setDay: (date: string, choice: { core_meal_id: number; bricks?: Partial<Record<BrickKind, number>>; version?: number } | { off: OffKind } | { leftovers: true } | { big_batch: boolean }) =>
     call<{ ok: true }>('/plan/day', { method: 'POST', body: JSON.stringify({ date, ...choice }) }),
   saveSettings: (s: Partial<HouseholdSettings>) => call<{ ok: true }>('/household', { method: 'PATCH', body: JSON.stringify(s) }),
   editPlate: (date: string, member_id: number, note: string) =>

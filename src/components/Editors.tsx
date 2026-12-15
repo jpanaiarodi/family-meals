@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { loadNutrition, macrosFor } from '../macros';
 import {
   SECTIONS, UNITS, type BrickFull, type BrickKind, type CoreMeal, type IngredientLine,
-  type Member, type NutritionRow, type PantryItem, type PersonalMeal, type Slot,
+  type Member, type NutritionRow, type PantryItem, type PersonalMeal, type Slot, type DinnerVersion
 } from '../../shared/types';
 import { api, ApiError } from '../api';
 
@@ -33,7 +33,7 @@ function MealMacros({ lines, member }: { lines: IngredientLine[]; member: Member
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Could not save');
 const KINDS: { kind: BrickKind; label: string }[] = [
-  { kind: 'protein', label: 'Protein' }, { kind: 'veg', label: 'Veg' }, { kind: 'flavor', label: 'Flavor' }, { kind: 'carb', label: 'Carb' },
+  { kind: 'protein', label: 'Protein' }, { kind: 'veg', label: 'Veg' }, { kind: 'flavor', label: 'Flavor' }, { kind: 'carb', label: 'Starch' },
 ];
 
 /** Ingredient rows with amounts; search existing foods or add a new one. */
@@ -152,7 +152,7 @@ export function DinnerForm({ meal, bricks, foods, onFoodAdded, onBricksChanged, 
         <label className="check"><input type="checkbox" checked={favorite} onChange={(e) => setFavorite(e.target.checked)} />Favorite (can run long on weeknights)</label>
         <label className="check"><input type="checkbox" checked={twice} onChange={(e) => setTwice(e.target.checked)} />Good for a big batch (reheats well)</label>
       </div>
-      <p className="small">Pick every swap this dinner can use. The planner chooses one of each kind per night.</p>
+      <p className="small">Pick every swap this dinner can use. The planner chooses one of each kind per night. Swaps are optional when you'd rather add named versions (Soups → Chili, Lentil soup).</p>
       {KINDS.map(({ kind, label }) => (
         <div key={kind}>
           <div className="label">{label}</div>
@@ -206,6 +206,63 @@ export function PersonalForm({ meal, member, slot, foods, onFoodAdded, onSaved, 
       <MealMacros lines={lines} member={member} />
       {err && <p className="error" role="alert">{err}</p>}
       <div className="row actions"><button type="button" className="pill on" onClick={save}>{meal ? 'Save changes' : 'Add meal'}</button><button type="button" className="pill" onClick={onCancel}>Cancel</button></div>
+    </div>
+  );
+}
+
+/** A named version of a dinner: Soups → Chili. Its own ingredients (for the whole pot), any of the dinner's swaps, a link and steps. */
+export function VersionForm({ meal, version, foods, onFoodAdded, onSaved, onCancel }: {
+  meal: CoreMeal; version?: DinnerVersion; foods: PantryItem[]; onFoodAdded: (f: PantryItem) => void; onSaved: () => void; onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(version?.title ?? '');
+  const [link, setLink] = useState(version?.source_url ?? '');
+  const [picked, setPicked] = useState<Partial<Record<BrickKind, number | null>>>(version?.bricks ?? {});
+  const [lines, setLines] = useState<IngredientLine[]>(version?.ingredients ?? []);
+  const [how, setHow] = useState(version?.how ?? '');
+  const [removing, setRemoving] = useState(false);
+  const [err, setErr] = useState('');
+  const body = () => ({ title, source_url: link.trim() || null, bricks: picked, ingredients: lines, how });
+  const save = async () => {
+    try { if (version) await api.editVersion(version.id, body()); else await api.addVersion(meal.id, body()); onSaved(); } catch (e) { setErr(errText(e)); }
+  };
+  const remove = async () => { try { await api.deleteVersion(version!.id); onSaved(); } catch (e) { setErr(errText(e)); } };
+  const kinds = KINDS.filter(({ kind }) => meal.bricks.some((b) => b.kind === kind));
+  return (
+    <div className="form versionform">
+      <label className="field">Name<input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Chili" autoFocus /></label>
+      <label className="field">Recipe link (optional)<input type="url" inputMode="url" value={link} maxLength={500} onChange={(e) => setLink(e.target.value)} placeholder="Paste the web address of the recipe" /></label>
+      {kinds.length > 0 && <>
+        <p className="small">Uses any of {meal.name}'s swaps? (optional)</p>
+        {kinds.map(({ kind, label }) => (
+          <div key={kind} className="versionrow">
+            <div className="label">{label}</div>
+            <div className="chips tight">
+              <button type="button" className={`chip pickchip${picked[kind] == null ? ' chosen' : ''}`} aria-pressed={picked[kind] == null}
+                onClick={() => setPicked((p) => ({ ...p, [kind]: null }))}>None</button>
+              {meal.bricks.filter((b) => b.kind === kind).map((b) => (
+                <button type="button" key={b.id} className={`chip pickchip${picked[kind] === b.id ? ' chosen' : ''}`} aria-pressed={picked[kind] === b.id}
+                  onClick={() => setPicked((p) => ({ ...p, [kind]: b.id }))}>{b.name}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </>}
+      <IngredientRows value={lines} onChange={setLines} foods={foods} onFoodAdded={onFoodAdded} note="for one family dinner; leftovers scale it up" />
+      <label className="field">How to make it (optional)
+        <textarea rows={4} value={how} maxLength={4000} onChange={(e) => setHow(e.target.value)} placeholder={'One step per line, e.g.\nBrown the beef with onion\nAdd beans, tomatoes and spices; simmer 30 min'} />
+      </label>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="row actions">
+        <button type="button" className="pill on" onClick={save}>{version ? 'Save version' : 'Add version'}</button>
+        <button type="button" className="pill" onClick={onCancel}>Cancel</button>
+        <span className="spacer" />
+        {version && (removing ? (
+          <span className="confirm">Remove {version.title}?
+            <button type="button" className="pill on" onClick={remove}>Yes, remove</button>
+            <button type="button" className="pill" onClick={() => setRemoving(false)}>Keep it</button>
+          </span>
+        ) : <button type="button" className="pill" onClick={() => setRemoving(true)}>Remove</button>)}
+      </div>
     </div>
   );
 }

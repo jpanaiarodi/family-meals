@@ -3,8 +3,8 @@
 import type { Env } from './env';
 import { isOffKind, type OffKind, type BrickKind } from '../shared/types';
 import {
-  layoutWeek, pickDinner, plateFor, prepTasks, comboKey, titleFor,
-  type PickedDinner, type PlanBrick, type PlanMeal, type PlateMember,
+  layoutWeek, pickDinner, plateFor, prepTasks, comboKey, titleFor, fromVersion,
+  type PickedDinner, type PlanBrick, type PlanMeal, type PlanVersion, type PlateMember,
 } from './planner';
 import { weekDates } from './week';
 import { buildList } from './shopping';
@@ -15,12 +15,12 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 
 async function load(env: Env, hid: number, dates: string[]) {
   const db = env.DB;
-  const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, retired, kept, soon, personal] = await db.batch([
+  const [hh, meals, bricks, history, members, goals, avoids, safe, falls, tags, lunch, retired, kept, soon, personal, named, vtags] = await db.batch([
     db.prepare('SELECT dinners_per_week, off_night, cook_twice, weeknight_max_min, no_repeat_weeks FROM households WHERE id = ?').bind(hid),
-    db.prepare('SELECT id, name, minutes, favorite, good_cook_twice FROM core_meals WHERE household_id = ? AND active = 1').bind(hid),
+    db.prepare('SELECT id, name, minutes, favorite, good_cook_twice, versions_only FROM core_meals WHERE household_id = ? AND active = 1').bind(hid),
     db.prepare(`SELECT cmb.core_meal_id, b.id, b.kind, b.name FROM core_meal_bricks cmb JOIN bricks b ON b.id = cmb.brick_id
                 JOIN core_meals c ON c.id = cmb.core_meal_id WHERE c.household_id = ?`).bind(hid),
-    db.prepare(`SELECT p.date, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM plan_days p
+    db.prepare(`SELECT p.date, r.id AS remix_id, r.named, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM plan_days p
                 JOIN remixes r ON r.id = p.remix_id WHERE p.household_id = ? AND p.kind = 'cook' AND p.date < ?`).bind(hid, dates[0]),
     db.prepare('SELECT id, name, kind FROM members WHERE household_id = ? ORDER BY id').bind(hid),
     db.prepare('SELECT g.member_id, g.goal FROM member_goals g JOIN members m ON m.id = g.member_id WHERE m.household_id = ?').bind(hid),
@@ -39,20 +39,34 @@ async function load(env: Env, hid: number, dates: string[]) {
                 WHERE p.household_id = ? AND p.use_soon = 1`).bind(hid),
     db.prepare(`SELECT pm.name, pm.tags, pm.note FROM personal_meals pm JOIN members m ON m.id = pm.member_id
                 WHERE m.household_id = ? AND pm.archived = 0 AND (pm.usual = 1 OR pm.id IN (SELECT personal_meal_id FROM personal_picks WHERE week_of = ?))`).bind(hid, dates[0]),
+    db.prepare(`SELECT r.id, r.core_meal_id, r.title, r.protein_id, r.veg_id, r.flavor_id, r.carb_id FROM remixes r JOIN core_meals c ON c.id = r.core_meal_id
+                WHERE c.household_id = ? AND r.named = 1 AND r.status != 'retired'`).bind(hid),
+    db.prepare(`SELECT ri.remix_id, i.tags FROM remix_ingredients ri JOIN ingredients i ON i.id = ri.ingredient_id
+                JOIN remixes r ON r.id = ri.remix_id JOIN core_meals c ON c.id = r.core_meal_id WHERE c.household_id = ? AND r.named = 1`).bind(hid),
   ]);
 
   const settings = hh.results[0] as { dinners_per_week: number; off_night: string; cook_twice: number; weeknight_max_min: number; no_repeat_weeks: number };
   const brickRows = bricks.results as (PlanBrick & { core_meal_id: number })[];
-  const planMeals: PlanMeal[] = (meals.results as { id: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number }[])
-    .map((m) => ({ ...m, favorite: !!m.favorite, good_cook_twice: !!m.good_cook_twice,
-      bricks: brickRows.filter((b) => b.core_meal_id === m.id).map(({ id, kind, name }) => ({ id, kind, name })) }));
+  type NamedRow = { id: number; core_meal_id: number; title: string; protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
+  const vTags = new Map<number, string[]>();
+  for (const t of vtags.results as { remix_id: number; tags: string }[]) vTags.set(t.remix_id, [...(vTags.get(t.remix_id) ?? []), ...JSON.parse(t.tags || '[]')]);
+  const planMeals: PlanMeal[] = (meals.results as { id: number; name: string; minutes: number | null; favorite: number; good_cook_twice: number; versions_only: number }[])
+    .map((m) => {
+      const own = brickRows.filter((b) => b.core_meal_id === m.id).map(({ id, kind, name }) => ({ id, kind, name }));
+      const versions: PlanVersion[] = (named.results as NamedRow[]).filter((v) => v.core_meal_id === m.id).map((v) => {
+        const vb: PlanVersion['bricks'] = {};
+        for (const k of KINDS) { const b = own.find((x) => x.id === v[`${k}_id` as const]); if (b) vb[k] = b; }
+        return { id: v.id, title: v.title, bricks: vb, tags: vTags.get(v.id) ?? [] };
+      });
+      return { ...m, favorite: !!m.favorite, good_cook_twice: !!m.good_cook_twice, versions_only: !!m.versions_only, bricks: own, versions };
+    });
 
-  const hist = history.results as { date: string; core_meal_id: number; protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null }[];
+  const hist = history.results as { date: string; remix_id: number; named: number; core_meal_id: number; protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null }[];
   const last = new Map<number, string>();
   for (const h of hist) if (!last.has(h.core_meal_id) || last.get(h.core_meal_id)! < h.date) last.set(h.core_meal_id, h.date);
   const windowStart = new Date(Date.parse(dates[0]) - settings.no_repeat_weeks * 7 * dayMs).toISOString().slice(0, 10);
   const recentCombos = new Set(hist.filter((h) => h.date >= windowStart)
-    .map((h) => [h.core_meal_id, h.protein_id ?? 0, h.veg_id ?? 0, h.flavor_id ?? 0, h.carb_id ?? 0].join('|')));
+    .map((h) => (h.named ? `v${h.remix_id}` : [h.core_meal_id, h.protein_id ?? 0, h.veg_id ?? 0, h.flavor_id ?? 0, h.carb_id ?? 0].join('|'))));
   // Thumbs-down remixes count as "made recently" forever, so the planner steers around them
   for (const h of retired.results as typeof hist) recentCombos.add([h.core_meal_id, h.protein_id ?? 0, h.veg_id ?? 0, h.flavor_id ?? 0, h.carb_id ?? 0].join('|'));
 
@@ -81,9 +95,13 @@ async function load(env: Env, hid: number, dates: string[]) {
 
 /** Find the remix with exactly these bricks, or save a new one. */
 async function remixId(env: Env, d: PickedDinner): Promise<number> {
+  if (d.remixId) return d.remixId;
   const ids = KINDS.map((k) => d.bricks[k]?.id ?? null);
+  // Same swaps → same remix (a named version with those swaps wins, unless it brings its own ingredients)
   const found = await env.DB.prepare(
-    `SELECT id FROM remixes WHERE core_meal_id = ? AND protein_id IS ? AND veg_id IS ? AND flavor_id IS ? AND carb_id IS ? AND status != 'draft' LIMIT 1`,
+    `SELECT id FROM remixes WHERE core_meal_id = ? AND protein_id IS ? AND veg_id IS ? AND flavor_id IS ? AND carb_id IS ? AND status != 'draft'
+        AND NOT EXISTS (SELECT 1 FROM remix_ingredients ri WHERE ri.remix_id = remixes.id)
+      ORDER BY named DESC, id LIMIT 1`,
   ).bind(d.meal.id, ...ids).first<{ id: number }>();
   if (found) return found.id;
   const row = await env.DB.prepare(
@@ -92,11 +110,11 @@ async function remixId(env: Env, d: PickedDinner): Promise<number> {
   return row!.id;
 }
 
-type Existing = { id: number; date: string; kind: string; cook_twice: number; leftover_of: number | null; core_meal_id: number | null;
+type Existing = { id: number; date: string; kind: string; cook_twice: number; leftover_of: number | null; core_meal_id: number | null; remix_id: number | null; title: string | null;
   protein_id: number | null; veg_id: number | null; flavor_id: number | null; carb_id: number | null };
 
 /** For one day: cook a dinner you picked (pick = core meal id), have leftovers, or a night off of some kind. */
-export interface DayChoice { pick?: number; bricks?: Partial<Record<BrickKind, number>>; off?: OffKind; leftovers?: boolean; batch?: boolean }
+export interface DayChoice { pick?: number; bricks?: Partial<Record<BrickKind, number>>; version?: number; off?: OffKind; leftovers?: boolean; batch?: boolean }
 
 /**
  * Plan a whole week, or (with onlyDate) change one day and keep the rest:
@@ -109,7 +127,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
   const db = env.DB;
 
   const existing = (await db.prepare(
-    `SELECT p.id, p.date, p.kind, p.cook_twice, p.leftover_of, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id
+    `SELECT p.id, p.date, p.kind, p.cook_twice, p.leftover_of, p.remix_id, r.title, r.core_meal_id, r.protein_id, r.veg_id, r.flavor_id, r.carb_id
        FROM plan_days p LEFT JOIN remixes r ON r.id = p.remix_id WHERE p.household_id = ? AND p.date BETWEEN ? AND ?`,
   ).bind(hid, dates[0], dates[6]).all<Existing>()).results;
 
@@ -120,7 +138,7 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
     if (!meal) return null;
     const bricks: PickedDinner['bricks'] = {};
     for (const k of KINDS) { const id = e[`${k}_id` as const]; const b = id ? brickById.get(id) : undefined; if (b) bricks[k] = b; }
-    return { meal, bricks, title: titleFor(meal, bricks), combo: comboKey(meal.id, bricks) };
+    return { meal, bricks, title: e.title ?? titleFor(meal, bricks), combo: comboKey(meal.id, bricks), remixId: e.remix_id ?? undefined };
   };
 
   // Layout: a fresh plan uses the house rules; a swap keeps the week's current shape
@@ -175,6 +193,12 @@ export async function planWeek(env: Env, hid: number, week: string | null, onlyD
       // Your pick: that dinner, with swaps chosen by the usual rules (or its first swaps if nothing fits)
       const full = mealById.get(choice.pick);
       if (!full) throw new Error('Unknown dinner');
+      if (choice.version != null) {
+        const v = full.versions?.find((x) => x.id === choice.version);
+        if (!v) throw new Error('That version isn\'t part of this dinner');
+        chosen[i] = fromVersion(full, v);
+        continue;
+      }
       // Swaps you chose stay put; any left on "Surprise me" are picked by the usual rules
       const forced = choice.bricks ?? {};
       for (const [k, id] of Object.entries(forced)) if (id != null && !full.bricks.some((b) => b.kind === k && b.id === id)) throw new Error('That swap isn\'t part of this dinner');

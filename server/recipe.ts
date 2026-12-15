@@ -1,6 +1,7 @@
 // Builds the recipe for a planned dinner: the meal's method with each swap's
 // step slotted in, ingredients scaled for cook-twice nights, and callouts for
 // each person at the moment they matter.
+import { DINNER_LINES } from './dinner-lines';
 import type { Env } from './env';
 import type { BrickKind, Callout, EditableStep, Rating, Recipe, RecipeStep } from '../shared/types';
 import { lunchFactors } from './leftovers';
@@ -80,8 +81,8 @@ export async function buildRecipe(env: Env, hid: number, date: string): Promise<
     db.prepare('SELECT seq, brick_kind, title, text, timer_min FROM core_meal_steps WHERE core_meal_id = ? ORDER BY seq').bind(day.core_meal_id),
     db.prepare(`SELECT s.brick_id, b.kind, s.core_meal_id, s.title, s.text, s.timer_min FROM brick_steps s JOIN bricks b ON b.id = s.brick_id
                 WHERE s.brick_id IN (${ph}) AND s.core_meal_id IN (0, ?)`).bind(...brickIds, day.core_meal_id),
-    db.prepare(`SELECT bi.brick_id, bi.ingredient_id, i.name, i.tags, i.nutrients, i.unit_grams, bi.qty, bi.unit FROM brick_ingredients bi JOIN ingredients i ON i.id = bi.ingredient_id
-                WHERE bi.brick_id IN (${ph}) ORDER BY i.aisle, i.name`).bind(...brickIds),
+    db.prepare(`SELECT x.brick_id, x.ingredient_id, i.name, i.tags, i.nutrients, i.unit_grams, x.qty, x.unit FROM (${DINNER_LINES}) x JOIN ingredients i ON i.id = x.ingredient_id
+                WHERE x.remix_id = ? ORDER BY i.aisle, i.name`).bind(day.remix_id),
     db.prepare('SELECT member_id, note, portion FROM plates WHERE plan_day_id = ?').bind(day.id),
     db.prepare('SELECT id, name, kind, track_numbers FROM members WHERE household_id = ? ORDER BY id').bind(hid),
     db.prepare('SELECT a.member_id, a.tag, a.swap_note FROM member_avoids a JOIN members m ON m.id = a.member_id WHERE m.household_id = ?').bind(hid),

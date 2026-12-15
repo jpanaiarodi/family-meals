@@ -90,6 +90,8 @@ export interface MemberPatch {
 
 // ───────── Meal library ─────────
 export type BrickKind = 'protein' | 'veg' | 'flavor' | 'carb';
+/** What each kind of swap is called on screen ("carb" shows as Starch: veggies are carbs too). */
+export const KIND_LABEL: Record<BrickKind, string> = { protein: 'Protein', veg: 'Veg', flavor: 'Flavor', carb: 'Starch' };
 export interface Brick { id: number; kind: BrickKind; name: string }
 
 export interface CoreMeal {
@@ -102,7 +104,16 @@ export interface CoreMeal {
   source_url: string | null;
   bricks: Brick[];
   remixes: { id: number; title: string | null; last_made: string | null; status: 'draft' | 'approved' | 'retired'; source: 'mine' | 'import' | 'ai' }[];
+  /** Your named versions (Soups → Chili, Lentil soup…) */
+  versions: DinnerVersion[];
+  /** The planner picks only from your named versions */
+  versions_only: boolean;
 }
+export interface DinnerVersion {
+  id: number; title: string; source_url: string | null; last_made: string | null;
+  bricks: Partial<Record<BrickKind, number | null>>; ingredients: IngredientLine[]; how: string;
+}
+export interface VersionInput { title: string; source_url: string | null; bricks: Partial<Record<BrickKind, number | null>>; ingredients: IngredientLine[]; how: string }
 
 export type Slot = 'breakfast' | 'lunch' | 'snack';
 export interface PersonalMeal {

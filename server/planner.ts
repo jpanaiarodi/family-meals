@@ -6,12 +6,25 @@ export interface PlanBrick { id: number; kind: BrickKind; name: string }
 export interface PlanMeal {
   id: number; name: string; minutes: number | null;
   favorite: boolean; good_cook_twice: boolean; bricks: PlanBrick[];
+  /** Named versions (Soups → Chili, Lentil soup); versions_only = plan nothing else */
+  versions?: PlanVersion[]; versions_only?: boolean;
 }
+export interface PlanVersion { id: number; title: string; bricks: Partial<Record<BrickKind, PlanBrick>>; tags: string[] }
 export interface PlannerSettings { weeknight_max_min: number }
 
 export type DayKind = 'cook' | 'leftover' | 'free';
 export interface LayoutDay { kind: DayKind; twice: boolean; leftoverOf: number | null }
-export interface PickedDinner { meal: PlanMeal; bricks: Partial<Record<BrickKind, PlanBrick>>; title: string; combo: string }
+export interface PickedDinner {
+  meal: PlanMeal; bricks: Partial<Record<BrickKind, PlanBrick>>; title: string; combo: string;
+  remixId?: number;    // a named version (or an existing remix) to reuse as is
+  extraTags?: string[]; // tags of a version's own ingredients (dairy, corn…) for the plate notes
+}
+
+/** A named version as a picked dinner. */
+export const fromVersion = (meal: PlanMeal, v: PlanVersion): PickedDinner =>
+  ({ meal, bricks: v.bricks, title: v.title, combo: `v${v.id}`, remixId: v.id, extraTags: v.tags });
+/** Plan this dinner from its named versions only? (also when it has no protein swap to build from) */
+export const usesVersions = (m: PlanMeal) => !!m.versions?.length && (!!m.versions_only || !m.bricks.some((b) => b.kind === 'protein'));
 
 const KINDS: BrickKind[] = ['protein', 'veg', 'flavor', 'carb'];
 export const isWeeknight = (dayIndex: number) => dayIndex >= 1 && dayIndex <= 5; // Mon–Fri
@@ -74,7 +87,7 @@ export interface PickContext {
   usedMealIds: Set<number>;     // already in this week
   usedVeg: Set<number>;         // veg bricks already in this week
   daysSince: (mealId: number) => number; // since last planned, 999 if never
-  recentCombos: Set<string>;    // remixes planned inside the no-repeat window
+  recentCombos: Set<string>;    // remixes planned inside the no-repeat window (named versions as "v<id>")
   schoolLunch: string | null;   // that day's school lunch, if any
   longUsed: boolean;            // a long favorite already landed on a weeknight this week
   useSoon?: Set<number>;        // bricks that use something in the pantry marked "use soon"
@@ -87,7 +100,7 @@ export interface PickContext {
 export function pickDinner(meals: PlanMeal[], c: PickContext): PickedDinner | null {
   const fits = (m: PlanMeal, strict: boolean) =>
     !c.usedMealIds.has(m.id) &&
-    m.bricks.some((b) => b.kind === 'protein') &&
+    (m.bricks.some((b) => b.kind === 'protein') || !!m.versions?.length) &&
     (!isWeeknight(c.dayIndex) || m.minutes == null || m.minutes <= c.settings.weeknight_max_min || (m.favorite && !c.longUsed)) &&
     (!strict || !c.schoolLunch || !clashes(m.name, c.schoolLunch));
   let pool = meals.filter((m) => fits(m, true));
@@ -102,6 +115,13 @@ export function pickDinner(meals: PlanMeal[], c: PickContext): PickedDinner | nu
   // Take the best-scoring meal that still has a remix not made recently
   let fallback: PickedDinner | null = null;
   for (const meal of ranked) {
+    // Named versions: a versions-only dinner picks one; others try one about half the time
+    if (meal.versions?.length && (usesVersions(meal) || c.rand() < 0.5)) {
+      const fresh = meal.versions.filter((v) => !c.recentCombos.has(`v${v.id}`));
+      if (fresh.length) return fromVersion(meal, fresh[Math.floor(c.rand() * fresh.length)]);
+      fallback ??= fromVersion(meal, meal.versions[Math.floor(c.rand() * meal.versions.length)]);
+      if (usesVersions(meal)) continue;
+    }
     const want = c.preferred?.get(meal.id);
     if (want) {
       const bricks: Partial<Record<BrickKind, PlanBrick>> = {};
@@ -136,7 +156,7 @@ export interface PlateMember {
 
 /** One person's plate for a dinner: a portion and a short note. */
 export function plateFor(m: PlateMember, d: PickedDinner, brickTags: Map<number, string[]>): { portion: number; note: string } {
-  const tags = new Set(Object.values(d.bricks).flatMap((b) => (b ? brickTags.get(b.id) ?? [] : [])));
+  const tags = new Set([...Object.values(d.bricks).flatMap((b) => (b ? brickTags.get(b.id) ?? [] : [])), ...(d.extraTags ?? [])]);
   const veg = d.bricks.veg?.name.toLowerCase();
   if (m.kind === 'child') {
     const safe = m.safe_foods.find((f) => sameDish(f, d.title));
@@ -144,6 +164,7 @@ export function plateFor(m: PlateMember, d: PickedDinner, brickTags: Map<number,
     if (safe) return { portion: 0.6, note: `${safe}${bite}` };
     const p = d.bricks.protein ? shortProtein(d.bricks.protein.name) : '';
     const fb = m.fallbacks.slice(0, 2).join(' or ').toLowerCase();
+    if (!p) return { portion: 0.6, note: `A small bowl of ${d.title.toLowerCase()}${bite}${fb ? `; fallback: ${fb}` : ''}` };
     return { portion: 0.6, note: `Plain ${p}${d.bricks.carb ? ` + ${d.bricks.carb.name.toLowerCase()}` : ''}, sauce on the side${bite}${fb ? `; fallback: ${fb}` : ''}` };
   }
   const parts: string[] = [];

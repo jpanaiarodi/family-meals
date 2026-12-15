@@ -50,12 +50,13 @@ export const onRequestPatch: PagesFunction<Env, 'id', Data> = async ({ env, para
 // DELETE /api/nutrition/:id → remove a food nothing uses (a typo, a one-off). Refused while a meal uses it.
 export const onRequestDelete: PagesFunction<Env, 'id', Data> = async ({ env, params }) => {
   const id = Number(params.id);
-  const [bricks, meals, logs] = await env.DB.batch([
+  const [bricks, meals, logs, versions] = await env.DB.batch([
     env.DB.prepare('SELECT DISTINCT b.name FROM brick_ingredients bi JOIN bricks b ON b.id = bi.brick_id WHERE bi.ingredient_id = ?').bind(id),
     env.DB.prepare('SELECT DISTINCT pm.name FROM personal_meal_ingredients pmi JOIN personal_meals pm ON pm.id = pmi.personal_meal_id WHERE pmi.ingredient_id = ? AND pm.archived = 0').bind(id),
     env.DB.prepare('SELECT COUNT(*) AS n FROM day_log WHERE ingredient_id = ?').bind(id),
+    env.DB.prepare('SELECT DISTINCT r.title AS name FROM remix_ingredients ri JOIN remixes r ON r.id = ri.remix_id WHERE ri.ingredient_id = ?').bind(id),
   ]);
-  const usedIn = [...(bricks.results as { name: string }[]), ...(meals.results as { name: string }[])].map((r) => r.name);
+  const usedIn = [...(bricks.results as { name: string }[]), ...(meals.results as { name: string }[]), ...(versions.results as { name: string }[])].map((r) => r.name);
   if (usedIn.length) return json({ error: `Still used in ${usedIn.slice(0, 3).join(', ')}${usedIn.length > 3 ? ` and ${usedIn.length - 3} more` : ''}. Rename it instead, or take it out of those first.` }, 409);
   if ((logs.results[0] as { n: number }).n) return json({ error: 'It was eaten on a past day, so it stays. Rename it if the name is wrong.' }, 409);
   await env.DB.batch([

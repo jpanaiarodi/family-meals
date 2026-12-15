@@ -1,3 +1,4 @@
+import { DINNER_LINES } from './dinner-lines';
 import { OFF_NIGHTS, isOffKind } from '../shared/types';
 // One day, per person: breakfast, lunch and snack from their own meals, plus their
 // share of dinner (by plate portion), totalled against their targets.
@@ -70,9 +71,8 @@ export async function today(env: Env, hid: number, date: string): Promise<TodayD
                 LEFT JOIN remixes r ON r.id = p.remix_id WHERE p.household_id = ? AND p.date BETWEEN ? AND ?`).bind(hid, dates[0], dates[6]),
     db.prepare(`SELECT pl.plan_day_id, pl.member_id, pl.portion, pl.note FROM plates pl JOIN plan_days p ON p.id = pl.plan_day_id
                 WHERE p.household_id = ? AND p.date BETWEEN ? AND ?`).bind(hid, dates[0], dates[6]),
-    db.prepare(`SELECT r.id AS remix_id, bi.ingredient_id, bi.qty, bi.unit FROM remixes r
-                JOIN brick_ingredients bi ON bi.brick_id IN (r.protein_id, r.veg_id, r.flavor_id, r.carb_id)
-                WHERE r.id IN (SELECT remix_id FROM plan_days WHERE household_id = ? AND date BETWEEN ? AND ?)`).bind(hid, dates[0], dates[6]),
+    db.prepare(`SELECT x.remix_id, x.ingredient_id, x.qty, x.unit FROM (${DINNER_LINES}) x
+                WHERE x.remix_id IN (SELECT remix_id FROM plan_days WHERE household_id = ? AND date BETWEEN ? AND ?)`).bind(hid, dates[0], dates[6]),
     db.prepare(`SELECT l.member_id, l.item FROM school_lunch l JOIN members m ON m.id = l.member_id WHERE m.household_id = ? AND l.date = ?`).bind(hid, date),
     db.prepare(`SELECT d.id, d.member_id, d.slot, d.action, d.personal_meal_id, d.leftover_of, d.ingredient_id, d.qty, d.unit, d.note
                   FROM day_log d JOIN members m ON m.id = d.member_id WHERE m.household_id = ? AND d.date = ? ORDER BY d.id`).bind(hid, date),

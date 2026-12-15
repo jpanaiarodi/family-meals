@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { OFF_NIGHTS, type BrickKind, type CoreMeal, type Household, type Member, type Slot, type TodayMeal, type TodayPerson, type WeekMeals, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
+import { OFF_NIGHTS, KIND_LABEL, type BrickKind, type CoreMeal, type Household, type Member, type Slot, type TodayMeal, type TodayPerson, type WeekMeals, type HouseholdSettings, type OffKind, type PlanDay, type PrepList, type WeekPlan } from '../../shared/types';
 import { api, ApiError } from '../api';
 import { Icon } from '../icons';
 import { Modal } from '../components/Modal';
@@ -23,7 +23,6 @@ function weekName(weekOf?: string) {
 
 const OFF_KINDS = Object.keys(OFF_NIGHTS) as OffKind[];
 const KINDS: BrickKind[] = ['protein', 'flavor', 'veg', 'carb'];
-const KIND_LABEL: Record<BrickKind, string> = { protein: 'Protein', flavor: 'Flavor', veg: 'Veg', carb: 'Carb' };
 
 /** Week settings: how many dinners, big-batch nights, weeknight time limit, what other nights are. */
 function SettingsForm({ household, onSaved, onCancel }: { household: Household; onSaved: () => void; onCancel: () => void }) {
@@ -162,7 +161,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<PlanDay | null>(null); // day whose "Choose a dinner" is open
   const [dinners, setDinners] = useState<CoreMeal[] | null>(null);
-  const [version, setVersion] = useState<{ meal: number; bricks: Partial<Record<BrickKind, number>> } | null>(null); // dinner being set up in the pop-up
+  const [version, setVersion] = useState<{ meal: number; bricks: Partial<Record<BrickKind, number>>; named?: number | null } | null>(null); // dinner being set up in the pop-up
   const [settings, setSettings] = useState<'edit' | 'saved' | null>(null);
   const [who, setWho] = useState<number>(household.members.some((m) => m.id === meId) ? meId : household.members[0]?.id);
   const [meals, setMeals] = useState<WeekMeals | null>(null);
@@ -192,7 +191,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
   };
   useEffect(() => { document.querySelector('.modalbody')?.scrollTo(0, 0); }, [version?.meal]); // each pop-up page starts at the top
   const versionMeal = version && dinners ? dinners.find((m) => m.id === version.meal) ?? null : null;
-  const choose = (d: PlanDay, c: { core_meal_id: number; bricks?: Partial<Record<BrickKind, number>> } | { off: OffKind } | { leftovers: true } | { big_batch: boolean } | 'surprise') => {
+  const choose = (d: PlanDay, c: { core_meal_id: number; bricks?: Partial<Record<BrickKind, number>>; version?: number } | { off: OffKind } | { leftovers: true } | { big_batch: boolean } | 'surprise') => {
     setChoosing(null); setVersion(null);
     run(d.date, () => (c === 'surprise' ? api.swapDay(d.date) : api.setDay(d.date, c)));
   };
@@ -349,6 +348,24 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
               <button type="button" className="back linkbtn" onClick={() => setVersion(null)}>‹ All dinners</button>
               <h3>{versionMeal.name}</h3>
               <p className="small">{[versionMeal.minutes != null && `${versionMeal.minutes} min`, versionMeal.favorite && 'Favorite'].filter(Boolean).join(' · ')}</p>
+              {versionMeal.versions.length > 0 && (
+                <fieldset className="versionrow">
+                  <legend>Your versions</legend>
+                  <div className="chips">
+                    {versionMeal.versions.length > 1 && (
+                      <button type="button" className={`chip pickchip${version!.named === undefined ? ' chosen' : ''}`} aria-pressed={version!.named === undefined}
+                        onClick={() => setVersion({ meal: versionMeal.id, bricks: {}, named: undefined })}>🎲 Surprise me</button>
+                    )}
+                    {versionMeal.versions.map((v) => (
+                      <button key={v.id} type="button" className={`chip pickchip${version!.named === v.id ? ' chosen' : ''}`} aria-pressed={version!.named === v.id}
+                        onClick={() => setVersion({ meal: versionMeal.id, bricks: {}, named: v.id })}>{v.title}</button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {!versionMeal.versions_only && versionMeal.bricks.some((b) => b.kind === 'protein') && (
+                <>
+                  {versionMeal.versions.length > 0 && <h4 className="label mixhead">Or mix your own</h4>}
               {KINDS.filter((k) => versionMeal.bricks.some((b) => b.kind === k)).map((k) => {
                 const options = versionMeal.bricks.filter((b) => b.kind === k);
                 return (
@@ -356,22 +373,25 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                     <legend>{KIND_LABEL[k]}</legend>
                     <div className="chips">
                       {options.length > 1 && (
-                        <button type="button" className={`chip pickchip${version!.bricks[k] == null ? ' chosen' : ''}`} aria-pressed={version!.bricks[k] == null}
-                          onClick={() => setVersion({ meal: versionMeal.id, bricks: { ...version!.bricks, [k]: undefined } })}>🎲 Surprise me</button>
+                        <button type="button" className={`chip pickchip${version!.named == null && version!.bricks[k] == null ? ' chosen' : ''}`} aria-pressed={version!.named == null && version!.bricks[k] == null}
+                          onClick={() => setVersion({ meal: versionMeal.id, bricks: { ...version!.bricks, [k]: undefined }, named: null })}>🎲 Surprise me</button>
                       )}
                       {options.map((b) => {
-                        const on = options.length === 1 || version!.bricks[k] === b.id;
+                        const on = version!.named == null && (options.length === 1 || version!.bricks[k] === b.id);
                         return (
                           <button key={b.id} type="button" className={`chip pickchip${on ? ' chosen' : ''}`} aria-pressed={on} disabled={options.length === 1}
-                            onClick={() => setVersion({ meal: versionMeal.id, bricks: { ...version!.bricks, [k]: b.id } })}>{b.name}</button>
+                            onClick={() => setVersion({ meal: versionMeal.id, bricks: { ...version!.bricks, [k]: b.id }, named: null })}>{b.name}</button>
                         );
                       })}
                     </div>
                   </fieldset>
                 );
               })}
+                </>
+              )}
+              <p className="small muted"><a href="#meals">Add or edit versions in the Meal Bank ›</a></p>
               <div className="row actions sticky-actions">
-                <button type="button" className="pill on" onClick={() => choose(choosing, { core_meal_id: versionMeal.id, bricks: version!.bricks })}>
+                <button type="button" className="pill on" onClick={() => choose(choosing, version!.named != null ? { core_meal_id: versionMeal.id, version: version!.named } : { core_meal_id: versionMeal.id, bricks: version!.bricks })}>
                   Cook this {fmt(choosing.date, { weekday: 'long' })}
                 </button>
                 <button type="button" className="pill" onClick={() => setVersion(null)}>Back</button>
@@ -427,7 +447,7 @@ export default function Plan({ household, meId, onSettingsSaved }: { household: 
                     const now = choosing.kind === 'cook' && choosing.core_meal === m.name;
                     return (
                       <li key={m.id}>
-                        <button type="button" className={`pickrow${now ? ' current' : ''}`} onClick={() => setVersion({ meal: m.id, bricks: {} })}>
+                        <button type="button" className={`pickrow${now ? ' current' : ''}`} onClick={() => setVersion({ meal: m.id, bricks: {}, named: m.versions.length ? undefined : null })}>
                           <span className="pr-name">{m.name}</span>
                           <span className="pr-sub">{now ? 'Now' : m.minutes != null ? `${m.minutes} min` : ''}</span>
                           <span className="chev" aria-hidden="true">›</span>
